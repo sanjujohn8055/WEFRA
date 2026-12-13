@@ -38,7 +38,9 @@ SAFETY_NET = re.compile(r"""
     bläschen | blister | herzrasen | heart\s+(was\s+)?racing | palpitation |
     verstopf | constipat | blähung | bloat | durchfall | diarrh |
     metall | metallic | dünner | thinner | benommen | groggy | hangover |
-    \bkater\b | \brot\s+und | \bred\s+and |
+    \bkater\b | \brot\s+und | \bred\s+and | wüste | desert | krämpf | cramp |
+    pünktchen | red\s+spots | rote\s+flecken | herzklopfen | kribbel | tingl | fatigue |
+    schlimmer | (got|getting|became)\s+worse |
     brannte | gebrannt | brennt(?!\s+es\s+wieder) | \bburn(ed|t|s)?\b(?!.*\b(back|again)\b)
 """, re.IGNORECASE | re.VERBOSE)
 

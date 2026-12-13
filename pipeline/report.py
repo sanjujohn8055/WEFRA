@@ -8,6 +8,8 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
+from .classify import safety_net_hit
+
 REPORT_PATH = Path("output") / "report.html"
 
 # Colors: blue = positive, gray = neutral, red = negative (two opposite hues
@@ -110,6 +112,13 @@ def _review_section(con):
         LEFT JOIN products p ON p.product_id = ca.product_id
         WHERE k.side_effect_flag = 1
         ORDER BY p.product_name IS NULL DESC, p.product_name, c.created_at DESC""")
+    # Priority helps the reviewer start with the clearest cases. Nothing is hidden:
+    # "high" = a symptom word was found in the text, "check" = only the LLM flagged it
+    # (the small model often flags the product's own purpose, e.g. "Sodbrennen weg").
+    for r in rows:
+        r["priority"] = "high" if safety_net_hit(r["comment_text"]) else "check"
+    rows.sort(key=lambda r: (r["post_id"] is not None, r["priority"] != "high"))
+    high = sum(r["priority"] == "high" for r in rows)
     body = []
     for r in rows:
         if r["post_id"]:
@@ -118,7 +127,9 @@ def _review_section(con):
             post = f'<span class="warn">unknown post {escape(r["orphan_post_id"] or "")}</span>'
         src = {"llm": "LLM", "llm+safety_net": "Safety net", "fallback": "Fail-safe"}.get(r["source"], r["source"])
         edited = '<br><span class="tag">edited</span>' if r["edited_at"] else ""
-        body.append(f'<tr><td>{r["comment_id"]}{edited}</td><td>{escape(r["comment_text"])}</td>'
+        prio = ('<span class="prio high">high</span>' if r["priority"] == "high"
+                else '<span class="prio">check</span>')
+        body.append(f'<tr><td>{prio}</td><td>{r["comment_id"]}{edited}</td><td>{escape(r["comment_text"])}</td>'
                     f'<td>{escape(r["reason"] or "")}<br><span class="tag">{src}</span></td>'
                     f'<td>{post}</td><td>{escape(r["campaign_name"] or "–")}</td>'
                     f'<td>{escape(r["product_name"] or "unknown")}</td></tr>')
@@ -126,9 +137,11 @@ def _review_section(con):
     <h2>3. Needs human review ({len(rows)} comments)</h2>
     <p class="note">Every comment that might describe a side effect. Rule: a false alarm is fine,
     a missed side effect is not. "Safety net" = the LLM said no, but a symptom word was found, so
-    we flag it anyway. Comments on unknown posts are listed first.</p>
+    we flag it anyway. Comments on unknown posts are listed first, then by priority:
+    <b>high</b> ({high}) = a symptom word was also found in the text; <b>check</b> ({len(rows) - high}) = only the
+    LLM flagged it, these are often false alarms (e.g. the heartburn the product treats), but a human should decide.</p>
     <input id="q" placeholder="Filter (e.g. Dermolyx, schwindel, PO9...)" oninput="filterRows()">
-    <table id="review"><tr><th>Comment</th><th>Text</th><th>Why flagged</th><th>Post</th>
+    <table id="review"><tr><th>Priority</th><th>Comment</th><th>Text</th><th>Why flagged</th><th>Post</th>
     <th>Campaign</th><th>Product</th></tr>{''.join(body)}</table>"""
 
 
@@ -206,6 +219,8 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-alig
 .seg{height:100%} .seg:first-child{border-radius:4px 0 0 4px} .seg:last-child{border-radius:0 4px 4px 0}
 .seg:hover{opacity:.8}
 .warn{color:#b3261e;font-weight:600} .tag{font-size:11px;background:#eef3fb;color:#1757ac;border-radius:4px;padding:1px 6px}
+.prio{font-size:11px;border-radius:4px;padding:1px 6px;background:#eee;color:#444}
+.prio.high{background:#fde8e8;color:#b3261e;font-weight:600}
 #q{width:100%;padding:8px;font-size:14px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
 details{margin-top:8px}
 """
