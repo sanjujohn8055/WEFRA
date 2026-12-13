@@ -1,1 +1,242 @@
-def build_report(con): return "output/report.html (todo)"
+"""Build the web report: one self-contained HTML file, output/report.html.
+
+No web server or extra package is needed: open the file in any browser.
+All numbers come from SQL queries on the database, so the report is always
+in sync with the latest pipeline run.
+"""
+from datetime import datetime
+from html import escape
+from pathlib import Path
+
+REPORT_PATH = Path("output") / "report.html"
+
+# Colors: blue = positive, gray = neutral, red = negative (two opposite hues
+# with a neutral middle, readable for color-blind people; every bar also
+# shows its numbers on hover and in the table below it).
+COLORS = {"positive": "#257de0", "neutral": "#bdbdbd", "negative": "#ec4647"}
+
+
+def _rows(con, sql, params=()):
+    return [dict(r) for r in con.execute(sql, params)]
+
+
+def _sentiment_section(con):
+    data = _rows(con, """
+        SELECT p.product_name, ca.campaign_id, ca.campaign_name,
+               SUM(k.sentiment = 'positive') AS positive,
+               SUM(k.sentiment = 'neutral')  AS neutral,
+               SUM(k.sentiment = 'negative') AS negative,
+               COUNT(*) AS total
+        FROM classifications k
+        JOIN comments  c  ON c.comment_id = k.comment_id
+        JOIN posts     po ON po.post_id = c.post_id
+        JOIN campaigns ca ON ca.campaign_id = po.campaign_id
+        JOIN products  p  ON p.product_id = ca.product_id
+        WHERE k.topic != 'spam' AND c.comment_text != ''
+        GROUP BY ca.campaign_id ORDER BY p.product_id, ca.start_date""")
+    bars, table = [], []
+    for r in data:
+        segs = "".join(
+            f'<span class="seg" style="width:{100 * r[s] / r["total"]:.1f}%;background:{COLORS[s]}" '
+            f'title="{s}: {r[s]} of {r["total"]} ({100 * r[s] / r["total"]:.0f}%)"></span>'
+            for s in ("positive", "neutral", "negative") if r[s])
+        bars.append(f'<div class="barrow"><div class="lbl">{escape(r["campaign_name"])}'
+                    f'<small>{escape(r["product_name"])} · {r["campaign_id"]}</small></div>'
+                    f'<div class="bar">{segs}</div><div class="n">{r["total"]}</div></div>')
+        table.append(f'<tr><td>{r["campaign_id"]}</td><td>{escape(r["campaign_name"])}</td>'
+                     f'<td>{escape(r["product_name"])}</td><td>{r["positive"]}</td><td>{r["neutral"]}</td>'
+                     f'<td>{r["negative"]}</td><td>{r["total"]}</td>'
+                     f'<td>{100 * r["positive"] / r["total"]:.0f}% / {100 * r["negative"] / r["total"]:.0f}%</td></tr>')
+    legend = "".join(f'<span class="key"><i style="background:{c}"></i>{s}</span>' for s, c in COLORS.items())
+    return f"""
+    <h2>1. Sentiment per campaign</h2>
+    <p class="note">Share of positive / neutral / negative comments. Spam and empty comments are left out.
+    Comments on posts that do not exist cannot be linked to a campaign (see section 3).</p>
+    <div class="legend">{legend}</div>
+    {''.join(bars)}
+    <details><summary>Show as table</summary><table>
+    <tr><th>ID</th><th>Campaign</th><th>Product</th><th>Positive</th><th>Neutral</th><th>Negative</th>
+    <th>Total</th><th>% pos / % neg</th></tr>{''.join(table)}</table></details>"""
+
+
+def _side_effect_section(con):
+    products = _rows(con, """
+        SELECT p.product_id, p.product_name, p.active_ingredient, p.ingredient_name,
+               COUNT(k.comment_id) AS comments,
+               COALESCE(SUM(k.side_effect_flag), 0) AS flagged
+        FROM products p
+        LEFT JOIN campaigns ca ON ca.product_id = p.product_id
+        LEFT JOIN posts po ON po.campaign_id = ca.campaign_id
+        LEFT JOIN comments c ON c.post_id = po.post_id
+        LEFT JOIN classifications k ON k.comment_id = c.comment_id
+        GROUP BY p.product_id ORDER BY p.product_id""")
+    orphan_flagged = con.execute("""
+        SELECT COUNT(*) FROM comments c JOIN classifications k ON k.comment_id = c.comment_id
+        WHERE c.post_id IS NULL AND k.side_effect_flag = 1""").fetchone()[0]
+    cards = []
+    for p in products:
+        reactions = _rows(con, "SELECT rank, reaction, report_count FROM openfda_reactions "
+                               "WHERE ingredient_name = ? ORDER BY rank", (p["ingredient_name"],))
+        fda = "".join(f'<li>{escape(r["reaction"])} <span class="muted">{r["report_count"]:,}</span></li>'
+                      for r in reactions) or "<li class='muted'>openFDA not reached yet</li>"
+        share = 100 * p["flagged"] / p["comments"] if p["comments"] else 0
+        cards.append(f"""
+        <div class="card">
+          <h3>{escape(p['product_name'])}</h3>
+          <div class="muted">{escape(p['active_ingredient'])}</div>
+          <div class="big">{p['flagged']}</div>
+          <div>side-effect comments <span class="muted">({share:.1f}% of {p['comments']} comments)</span></div>
+          <h4>openFDA: most reported reactions for <i>{escape(p['ingredient_name'])}</i></h4>
+          <ol class="fda">{fda}</ol>
+        </div>""")
+    return f"""
+    <h2>2. Side-effect comments per product vs. openFDA</h2>
+    <p class="note">Left: how many comments our pipeline flagged as a possible side effect.
+    Below: the reactions most often reported to the US FDA for the same active ingredient
+    (number of reports). Plus <b>{orphan_flagged}</b> flagged comments whose post is unknown,
+    so their product cannot be determined (they are in the review list).</p>
+    <div class="cards">{''.join(cards)}</div>"""
+
+
+def _review_section(con):
+    rows = _rows(con, """
+        SELECT c.comment_id, c.comment_text, c.created_at, c.edited_at, c.orphan_post_id,
+               k.reason, k.source, po.post_id, po.platform, po.published_at,
+               ca.campaign_name, p.product_name
+        FROM classifications k
+        JOIN comments c ON c.comment_id = k.comment_id
+        LEFT JOIN posts po ON po.post_id = c.post_id
+        LEFT JOIN campaigns ca ON ca.campaign_id = po.campaign_id
+        LEFT JOIN products p ON p.product_id = ca.product_id
+        WHERE k.side_effect_flag = 1
+        ORDER BY p.product_name IS NULL DESC, p.product_name, c.created_at DESC""")
+    body = []
+    for r in rows:
+        if r["post_id"]:
+            post = f'{r["post_id"]}<br><small>{escape(r["platform"])}, {r["published_at"][:10]}</small>'
+        else:
+            post = f'<span class="warn">unknown post {escape(r["orphan_post_id"] or "")}</span>'
+        src = {"llm": "LLM", "llm+safety_net": "Safety net", "fallback": "Fail-safe"}.get(r["source"], r["source"])
+        edited = '<br><span class="tag">edited</span>' if r["edited_at"] else ""
+        body.append(f'<tr><td>{r["comment_id"]}{edited}</td><td>{escape(r["comment_text"])}</td>'
+                    f'<td>{escape(r["reason"] or "")}<br><span class="tag">{src}</span></td>'
+                    f'<td>{post}</td><td>{escape(r["campaign_name"] or "–")}</td>'
+                    f'<td>{escape(r["product_name"] or "unknown")}</td></tr>')
+    return f"""
+    <h2>3. Needs human review ({len(rows)} comments)</h2>
+    <p class="note">Every comment that might describe a side effect. Rule: a false alarm is fine,
+    a missed side effect is not. "Safety net" = the LLM said no, but a symptom word was found, so
+    we flag it anyway. Comments on unknown posts are listed first.</p>
+    <input id="q" placeholder="Filter (e.g. Dermolyx, schwindel, PO9...)" oninput="filterRows()">
+    <table id="review"><tr><th>Comment</th><th>Text</th><th>Why flagged</th><th>Post</th>
+    <th>Campaign</th><th>Product</th></tr>{''.join(body)}</table>"""
+
+
+def _overview(con):
+    one = lambda sql: con.execute(sql).fetchone()[0]
+    stats = [
+        ("Comments", one("SELECT COUNT(*) FROM comments")),
+        ("Classified", one("SELECT COUNT(*) FROM classifications")),
+        ("Need review", one("SELECT COUNT(*) FROM classifications WHERE side_effect_flag = 1")),
+        ("Spam", one("SELECT COUNT(*) FROM classifications WHERE topic = 'spam'")),
+        ("On unknown posts", one("SELECT COUNT(*) FROM comments WHERE post_id IS NULL")),
+    ]
+    tiles = "".join(f'<div class="tile"><div class="big">{v:,}</div>{k}</div>' for k, v in stats)
+    topics = _rows(con, """
+        SELECT COALESCE(p.product_name, 'unknown post') AS product,
+               SUM(k.topic='effect') AS effect, SUM(k.topic='side_effect') AS side_effect,
+               SUM(k.topic='price_availability') AS price, SUM(k.topic='usage_question') AS usage,
+               SUM(k.topic='other') AS other, SUM(k.topic='spam') AS spam, COUNT(*) AS total
+        FROM classifications k JOIN comments c ON c.comment_id = k.comment_id
+        LEFT JOIN posts po ON po.post_id = c.post_id
+        LEFT JOIN campaigns ca ON ca.campaign_id = po.campaign_id
+        LEFT JOIN products p ON p.product_id = ca.product_id
+        GROUP BY 1 ORDER BY p.product_id IS NULL, p.product_id""")
+    trs = "".join(f'<tr><td>{escape(t["product"])}</td><td>{t["effect"]}</td><td>{t["side_effect"]}</td>'
+                  f'<td>{t["price"]}</td><td>{t["usage"]}</td><td>{t["other"]}</td><td>{t["spam"]}</td>'
+                  f'<td>{t["total"]}</td></tr>' for t in topics)
+    return f"""<div class="tiles">{tiles}</div>
+    <h2>What people talk about (topics per product)</h2>
+    <table><tr><th>Product</th><th>Effect</th><th>Side effect</th><th>Price / availability</th>
+    <th>Usage question</th><th>Other</th><th>Spam</th><th>Total</th></tr>{trs}</table>"""
+
+
+def _quality_section(con):
+    issues = _rows(con, """
+        SELECT table_name,
+               CASE WHEN issue LIKE 'post %does not exist' THEN 'comment points to a post that does not exist'
+                    WHEN issue LIKE 'empty text%' THEN 'empty text (blank, NULL, n/a)'
+                    WHEN issue LIKE 'platform written as%' THEN 'platform name written differently'
+                    ELSE issue END AS issue,
+               MIN(action) AS action, COUNT(*) AS n, GROUP_CONCAT(DISTINCT delivery) AS deliveries
+        FROM data_issues GROUP BY 1, 2 ORDER BY 1, 4 DESC""")
+    runs = _rows(con, "SELECT * FROM pipeline_runs ORDER BY id")
+    trs = "".join(f'<tr><td>{i["table_name"]}</td><td>{escape(i["issue"])}</td><td>{escape(i["action"])}</td>'
+                  f'<td>{i["n"]}</td><td>{i["deliveries"]}</td></tr>' for i in issues)
+    rrs = "".join(f'<tr><td>{r["started_at"]}</td><td>{r["delivery"]}</td><td>{r["comments_in"]}</td>'
+                  f'<td>{r["new_comments"]}</td><td>{r["changed_comments"]}</td><td>{r["llm_calls"]}</td></tr>'
+                  for r in runs)
+    return f"""
+    <h2>4. Data quality: what we found and fixed</h2>
+    <table><tr><th>Table</th><th>Problem</th><th>What we did</th><th>Count</th><th>Delivery</th></tr>{trs}</table>
+    <h2>5. Pipeline runs</h2>
+    <p class="note">The LLM is only called for new or changed comment texts, and only once per unique text.</p>
+    <table><tr><th>Started</th><th>Delivery</th><th>Comment rows</th><th>New</th><th>Changed</th>
+    <th>LLM calls</th></tr>{rrs}</table>"""
+
+
+CSS = """
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#191919;max-width:1150px;
+     margin:0 auto;padding:24px;line-height:1.45}
+h1{margin-bottom:0} h2{margin-top:40px;border-bottom:1px solid #e5e5e5;padding-bottom:6px}
+.muted,.note,small{color:#666} small{display:block}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top} th{background:#fafafa}
+.tiles,.cards{display:flex;gap:12px;flex-wrap:wrap}
+.tile{flex:1;min-width:140px;border:1px solid #e5e5e5;border-radius:8px;padding:12px}
+.card{flex:1;min-width:280px;border:1px solid #e5e5e5;border-radius:8px;padding:16px}
+.card h3{margin:0} .card h4{margin:14px 0 4px;font-size:14px}
+.big{font-size:32px;font-weight:600}
+.fda{margin:0;padding-left:22px;font-size:14px} .fda .muted{float:right}
+.legend{display:flex;gap:16px;margin:8px 0;font-size:14px} .key i{display:inline-block;width:12px;height:12px;
+     border-radius:3px;margin-right:6px;vertical-align:-1px}
+.barrow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.lbl{width:230px;font-size:14px} .n{width:40px;font-size:13px;color:#666}
+.bar{flex:1;display:flex;gap:2px;height:22px}
+.seg{height:100%} .seg:first-child{border-radius:4px 0 0 4px} .seg:last-child{border-radius:0 4px 4px 0}
+.seg:hover{opacity:.8}
+.warn{color:#b3261e;font-weight:600} .tag{font-size:11px;background:#eef3fb;color:#1757ac;border-radius:4px;padding:1px 6px}
+#q{width:100%;padding:8px;font-size:14px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
+details{margin-top:8px}
+"""
+
+JS = """
+function filterRows(){
+  const q = document.getElementById('q').value.toLowerCase();
+  document.querySelectorAll('#review tr').forEach((tr, i) => {
+    if (i > 0) tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+"""
+
+
+def build_report(con, path=REPORT_PATH):
+    deliveries = ", ".join(r[0] for r in con.execute(
+        "SELECT DISTINCT delivery FROM pipeline_runs ORDER BY delivery"))
+    html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halvoria Pharma – Campaign Comment Insights</title><style>{CSS}</style></head>
+<body>
+<h1>Campaign Comment Insights</h1>
+<p class="muted">Halvoria Pharma (fictional) · Calmeryn Night, Gastrelle, Dermolyx ·
+deliveries processed: {escape(deliveries)} · generated {datetime.now():%Y-%m-%d %H:%M}</p>
+{_overview(con)}
+{_sentiment_section(con)}
+{_side_effect_section(con)}
+{_review_section(con)}
+{_quality_section(con)}
+<script>{JS}</script>
+</body></html>"""
+    Path(path).write_text(html, encoding="utf-8")
+    return path
