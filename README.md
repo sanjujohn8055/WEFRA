@@ -1,0 +1,329 @@
+# Campaign Comment Insights – WEFRA LIFE case study
+
+A small, re-runnable Python pipeline that turns messy social media exports for
+Halvoria Pharma (fictional) into a clean SQLite database, enriches it with
+openFDA side-effect data, labels every comment with a local LLM, and shows the
+results on a web page.
+
+```
+CSV delivery folder ──► load + clean ──► SQLite ──► openFDA ──► LLM labels ──► CSV export + report.html
+```
+
+* `output/report.html` – the web report (open it in any browser, no server needed)
+* `output/classified_comments.csv` – final labels with exactly the columns
+  `comment_id, topic, sentiment, side_effect_flag, reason`
+* `output/evaluation.md` – bonus A, our labels vs. the team's 20 labelled comments
+* `AI_LOG.md` – which AI tools were used and what they got wrong
+
+---
+
+## 1. Setup and run (Windows)
+
+You need Python 3.10+ and [Ollama](https://ollama.com/download). **No pip
+packages are needed** – the pipeline only uses Python's standard library
+(`sqlite3`, `csv`, `urllib`, `json`).
+
+```powershell
+# 1. get the local model (once, ~2 GB)
+ollama pull qwen2.5:3b
+
+# 2. (optional) a virtual environment, so nothing touches your system Python
+python -m venv C:\Users\<you>\venvs\wefra-case
+C:\Users\<you>\venvs\wefra-case\Scripts\activate
+
+# 3. run the pipeline, from the project folder
+python main.py data/delivery_1
+python main.py data/delivery_2
+
+# 4. open the report
+start output\report.html
+```
+
+macOS / Linux: the same commands, `source venv/bin/activate`, `open output/report.html`.
+
+Other useful commands:
+
+| Command | What it does |
+|---|---|
+| `python main.py data/delivery_1 --skip-llm` | load, clean, enrich only (test without a model) |
+| `python evaluate.py` | bonus A: compare with `labelled_sample.csv` |
+| `python watch.py` | bonus B: process new `data/delivery_*` folders automatically |
+| `python watch.py --once` | the same, one check – for Windows Task Scheduler |
+| `python -m unittest discover tests` | unit tests for cleaning and the side-effect rule |
+| `python scripts/prompt_check.py` | try the prompt on 30 tricky comments |
+
+### Choosing the LLM
+
+The LLM is chosen with environment variables, the code does not change:
+
+```powershell
+# default: local Ollama
+$env:LLM_PROVIDER="ollama"; $env:LLM_MODEL="qwen2.5:3b"
+
+# any OpenAI-compatible server, e.g. llama.cpp / LM Studio on localhost:8080
+$env:LLM_PROVIDER="openai"; $env:OPENAI_BASE_URL="http://localhost:8080/v1"; $env:LLM_MODEL="local"
+
+# or OpenAI / Gemini (OpenAI-compatible endpoint) with a key
+$env:LLM_PROVIDER="openai"; $env:OPENAI_API_KEY="..."; $env:LLM_MODEL="gpt-4o-mini"
+```
+
+The LLM cache is stored per model, so switching models re-labels everything
+with the new model, while re-running with the same model costs nothing.
+
+---
+
+## 2. Project structure
+
+```
+main.py                    one command per delivery folder: python main.py data/delivery_2
+pipeline/
+  db.py                    SQLite schema (tables, keys, relationships)
+  clean.py                 small cleaning functions (dates, numbers, ids, text)
+  load.py                  reads a delivery folder, cleans and upserts each table
+  openfda.py               top side effects per active ingredient (openFDA count API)
+  llm.py                   talks to the LLM (Ollama or OpenAI-compatible)
+  classify.py              side-effect rule: prompt + safety net + fail-safe, caching
+  export.py                writes output/classified_comments.csv
+  report.py                builds output/report.html
+prompts/classify_comment.txt   the LLM prompt (kept in its own file, as asked)
+evaluate.py                bonus A
+watch.py                   bonus B
+tests/test_clean.py        unit tests
+scripts/prompt_check.py    quick prompt test set
+data/delivery_1, delivery_2    the exports
+```
+
+---
+
+## 3. Database design
+
+```mermaid
+erDiagram
+    products ||--o{ campaigns : "has"
+    campaigns ||--o{ posts : "has"
+    posts |o--o{ comments : "has (NULL = orphan)"
+    comments ||--o| classifications : "labelled as"
+    products }o--o{ openfda_reactions : "ingredient_name"
+    classifications }o--|| llm_cache : "text_hash"
+
+    products {
+        TEXT product_id PK
+        TEXT product_name
+        TEXT category
+        TEXT form
+        TEXT active_ingredient
+        TEXT ingredient_name
+        TEXT launch_date
+    }
+    campaigns {
+        TEXT campaign_id PK
+        TEXT product_id FK
+        TEXT campaign_name
+        TEXT start_date
+        TEXT end_date
+        REAL budget_eur
+        TEXT target_age
+    }
+    posts {
+        TEXT post_id PK
+        TEXT campaign_id FK
+        TEXT platform
+        TEXT published_at
+        INTEGER impressions
+        INTEGER likes
+    }
+    comments {
+        TEXT comment_id PK
+        TEXT post_id FK "NULL if post missing"
+        TEXT orphan_post_id "original post id"
+        TEXT author_handle
+        TEXT created_at
+        TEXT edited_at
+        TEXT comment_text
+        TEXT text_hash
+        INTEGER likes
+        TEXT first_delivery
+        TEXT last_delivery
+    }
+    classifications {
+        TEXT comment_id PK
+        TEXT text_hash
+        TEXT topic
+        TEXT sentiment
+        INTEGER side_effect_flag
+        TEXT reason
+        TEXT source "llm / llm+safety_net / empty / fallback"
+        TEXT model
+    }
+    llm_cache {
+        TEXT text_hash PK
+        TEXT model
+        TEXT response
+    }
+    openfda_reactions {
+        TEXT ingredient_name PK
+        TEXT reaction PK
+        INTEGER rank
+        INTEGER report_count
+    }
+```
+
+Helper tables: `data_issues` (every data problem found and the action taken)
+and `pipeline_runs` (one row per run: new / changed comments, LLM calls).
+
+Why this design:
+
+* **The chain comment → post → campaign → product** is modelled with foreign
+  keys, exactly as in the exports. Product data is stored once, not repeated
+  in every comment.
+* **Labels are a separate table** (`classifications`), not columns on
+  `comments`. Raw data and AI output stay apart, and each label remembers
+  *which version of the text* it belongs to (`text_hash`). This is how the
+  pipeline knows a comment was edited and must be labelled again.
+* **`llm_cache`** stores one LLM answer per unique text. About 30% of the
+  comments are exact copies (spam, copy-paste), so delivery 1 needs ~2,100 LLM
+  calls instead of ~3,000.
+
+---
+
+## 4. How re-running works (task 6)
+
+* Every insert is an **upsert** (`INSERT ... ON CONFLICT DO UPDATE`), keyed by
+  the primary key from the export. Running the same folder twice changes nothing.
+* For comments we compare the fingerprint (`text_hash`) of the **cleaned** text:
+  * new id → insert, label it
+  * same id, same text → only refresh likes / `last_delivery`, no LLM call
+  * same id, different text → update text and `edited_at`, label it again
+  * same id, but the database already has a *newer* edit → keep the newer one
+* Only comments without a label, or whose label belongs to an old text, are
+  sent to the LLM (`ids_needing_classification`). This also makes an
+  interrupted run continue where it stopped.
+* If a missing post arrives in a later delivery, its orphan comments are
+  linked to it automatically (`relink_orphans`).
+
+Result on the real data: see the "Pipeline runs" table at the bottom of the
+report. Delivery 2 has 514 rows, but only the new and edited comments are labelled.
+
+---
+
+## 5. Data cleaning: what I found, what I did, and why
+
+Every fix is also logged per record in the `data_issues` table and summarised
+in section 4 of the report.
+
+| Where | Problem found | What I did | Why |
+|---|---|---|---|
+| campaigns | `C05` appears twice (identical) | kept one | duplicates would double-count |
+| campaigns | `C07` has product `P1` instead of `P01` | normalised to `P01` | same id, other format; otherwise the FK to products fails and the campaign is lost |
+| campaigns | `C02` start date `01.12.2025` (German format) | converted to ISO `2025-12-01` | one date format makes sorting and comparing work |
+| campaigns | `C04` budget `25.000` | read as 25,000 € | German thousands dot, not 25 € (all other budgets are thousands) |
+| posts | `PO0011` appears twice (identical) | kept one | duplicate |
+| posts | platform as `FB`, `facebook`, `IG`, `Insta`, `tiktok`, `youtube`, `YT` | mapped to Facebook / Instagram / TikTok / YouTube | so per-platform numbers are not split |
+| posts | impressions like `86.073`, `209.190` | read as 86,073 / 209,190 | thousands dot; impressions are whole numbers |
+| posts | impressions empty (`PO0023`, `PO0058`, …) | stored as `NULL` | unknown is not zero; 0 would make averages wrong |
+| comments | 75 ids twice in delivery 1 (identical rows) | kept one | duplicates |
+| comments | same id twice in delivery 2 with **different** text (`CM000276`) | kept the version with the latest `edited_at` | the edited version is the current one, and here it adds a second side effect |
+| comments | `created_at` in **6 formats**: `2026-05-25 20:33:00`, ISO `…T…Z`, `11.08.2026 17:52`, `12/31/2025 02:16 PM`, Unix time `1772068860` | all converted to `YYYY-MM-DD HH:MM:SS` | `MM/DD/YYYY` was checked against the data: the first number is never > 12, the second often is, so it is US month/day. Unknown future formats raise an error instead of being silently dropped |
+| comments | text `NULL`, `n/a`, blank (42 rows) | kept the row, empty text, labelled `other / neutral / false` without the LLM | nothing to analyse; keeping them keeps the comment counts honest |
+| comments | HTML entities `&lt;3` | decoded to `<3` | so the LLM and the report see the real text |
+| comments | leading/trailing spaces and line breaks | trimmed | otherwise an unchanged comment would look "edited" (it happens in delivery 2!) |
+| comments | 25 comments (delivery 1) point to posts that do not exist (`PO9xxx`) | see the question below | |
+| openFDA | top results include `OFF LABEL USE`, `DRUG INEFFECTIVE` | filtered out | these describe how a drug was used, not a side effect |
+
+Assumptions I made:
+
+* Unix timestamps are UTC; the other formats have no time zone, so I treat them
+  as the same (local) time. The difference is at most 2 hours, which does not
+  matter for this analysis.
+* An edited comment in a later delivery is the truth, an older version never
+  overwrites a newer one.
+
+### Question: *Some comments point to posts that do not exist. What did you do with them, and why?*
+
+**I kept them.** A comment like *"I was nauseous all night after the second
+tablet"* is exactly what the client must not miss, and it does not become less
+important because its post is missing from the export. Deleting it would break
+the side-effect rule.
+
+How: the comment is stored with `post_id = NULL` (so the foreign key stays
+valid) and the original id in `orphan_post_id` (so no information is lost).
+These comments are labelled like all others, listed **first** in the "needs
+human review" list as "unknown post PO9682", and counted separately in the
+report. They are left out of "sentiment per campaign", because we cannot know
+the campaign. If the missing post arrives in a later delivery, the comment is
+linked to it automatically. I would also report the missing post ids back to
+whoever makes the export – it is probably a bug on their side.
+
+---
+
+## 6. openFDA enrichment
+
+One request per ingredient, letting openFDA do the counting:
+
+```
+https://api.fda.gov/drug/event.json
+  ?search=patient.drug.openfda.generic_name:"diphenhydramine"
+  &count=patient.reaction.reactionmeddrapt.exact
+  &limit=50
+```
+
+The ingredient name is cleaned first (`Diphenhydramine HCl 50 mg` →
+`diphenhydramine`, dose and salt removed). The top 10 real reactions are
+stored in `openfda_reactions`. An ingredient is only fetched once; if the API
+is down the pipeline prints a warning and continues.
+
+Limitation (worth knowing): openFDA counts *every* report in which the drug
+appears, including as one of many drugs a very sick patient took. That is why
+diphenhydramine shows "infusion related reaction" (it is given before
+infusions in hospitals) and calcium carbonate shows "chronic kidney disease".
+These numbers are not comparable 1:1 with an OTC product's social media
+comments – the report shows them side by side as context, not as a match.
+
+---
+
+## 7. The LLM step and the side-effect rule
+
+> "Never miss a possible side effect. A false alarm is fine; a missed one is not."
+
+The prompt is in `prompts/classify_comment.txt`. The model is a small local
+one (`qwen2.5:3b` via Ollama, temperature 0), so I built four layers of
+protection instead of trusting it blindly:
+
+1. **Prompt**: the model must first copy the *exact symptom words* from the
+   comment (`symptom_words`), then decide the flag. Asking for evidence first
+   stopped it from inventing symptoms (version 1 of the prompt flagged
+   "@ben_hh look at this 😴" as "grogginess"). It also says: if unsure, true.
+2. **Keyword safety net** (`classify.py`): German + English symptom words
+   (Schwindel, Verstopfung, rash, swollen, dry mouth, …). If one is found and
+   the LLM said "no", the comment is flagged anyway and the reason says
+   "Safety net: …". `brennt es wieder` / `the burning is back` is excluded,
+   because that is the heartburn coming back, not a side effect.
+3. **Consistency**: `side_effect_flag = true` ⇔ `topic = side_effect`, enforced
+   in code (the brief's rule), even for spam that contains a side effect.
+4. **Fail-safe**: if the LLM gives an invalid answer twice (or is down), the
+   comment is flagged for human review instead of silently skipped, and it is
+   retried on the next run.
+
+Ollama's *structured outputs* (a JSON schema with the allowed topic and
+sentiment values) make sure the answer is always valid JSON with allowed values.
+
+Accuracy: see `output/evaluation.md`.
+
+---
+
+## 8. What I would do next with more time
+
+* **Better model or a second opinion for the flag**: run a bigger model (or a
+  hosted one) only on comments where the small model and the safety net disagree.
+* **Measure recall properly**: label ~200 random comments by hand. 20 labelled
+  comments are too few to prove "never miss".
+* **Reviewer workflow**: let the human expert mark a flagged comment as
+  "confirmed / false alarm" in the web page and store that in the database.
+  Those decisions are perfect test data for improving the prompt.
+* **Product detection for orphans**: many orphan comments name the product
+  ("von Gastrelle…"), so we could at least assign the product.
+* **Sharper openFDA query**: only count reports where the drug is the *suspect*
+  drug and the route matches (topical for the cream).
+* **Docker + PostgreSQL** (bonus C) and a proper scheduler for `watch.py`.
+* **Speed**: on a laptop CPU the 3B model needs ~3–5 s per comment. A GPU or a
+  hosted API would make the first full run minutes instead of hours.
