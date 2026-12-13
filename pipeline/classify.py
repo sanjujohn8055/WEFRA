@@ -14,10 +14,13 @@ Only comments that are new, or whose text changed, are classified. Identical
 texts are answered from a cache, so the LLM sees each unique text once.
 """
 import json
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from .clean import text_hash
 from .llm import get_provider
 
 PROMPT_FILE = Path("prompts") / "classify_comment.txt"
@@ -86,45 +89,61 @@ def apply_rules(text, answer):
     return result
 
 
+def _ask_llm_for_unique_texts(con, provider, prompt, comment_ids):
+    """Step A: call the LLM once for every unique text that is not cached yet.
+
+    Several requests run at the same time (LLM_WORKERS, default 1). That only
+    helps if the LLM server can work in parallel (Ollama: OLLAMA_NUM_PARALLEL).
+    Database writes stay in this main thread, because SQLite connections
+    should not be shared between threads.
+    """
+    placeholders = ",".join("?" * len(comment_ids))
+    todo = [r[0] for r in con.execute(
+        f"""SELECT DISTINCT comment_text FROM comments
+            WHERE comment_id IN ({placeholders}) AND comment_text != ''
+              AND text_hash NOT IN (SELECT text_hash FROM llm_cache WHERE model = ?)""",
+        (*comment_ids, provider.model))]
+    print(f"  {len(todo)} unique texts need the LLM", flush=True)
+    workers = int(os.getenv("LLM_WORKERS", "1"))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        answers = pool.map(lambda text: (text, classify_text(provider, prompt, text)), todo)
+        for i, (text, answer) in enumerate(answers, start=1):
+            if answer is not None:  # failed answers are not cached, so they are retried next run
+                con.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?)",
+                            (text_hash(text), provider.model, json.dumps(answer, ensure_ascii=False)))
+            if i % 25 == 0 or i == len(todo):
+                con.commit()  # save progress, so an interrupted run can continue
+                print(f"  LLM answered {i}/{len(todo)}", flush=True)
+    return len(todo)
+
+
 def classify_comments(con, comment_ids):
-    """Classify the given comments and store the results. Returns LLM call count."""
+    """Classify the given comments and store the results. Returns the number of LLM calls."""
     if not comment_ids:
         return 0
     provider = get_provider()
     prompt = PROMPT_FILE.read_text(encoding="utf-8")
-    llm_calls = 0
-    total = len(comment_ids)
+    llm_calls = _ask_llm_for_unique_texts(con, provider, prompt, comment_ids)
 
-    for i, cid in enumerate(comment_ids, start=1):
+    # Step B: label every comment, using the cached LLM answer for its text.
+    for cid in comment_ids:
         row = con.execute("SELECT comment_text, text_hash FROM comments WHERE comment_id = ?",
                           (cid,)).fetchone()
         text, h = row["comment_text"], row["text_hash"]
-
-        if not text:  # empty comment: nothing to analyse, no LLM needed
+        if not text:  # empty comment: nothing to analyse
             result = dict(topic="other", sentiment="neutral", side_effect_flag=False,
                           reason="Empty comment", source="empty")
         else:
             cached = con.execute("SELECT response FROM llm_cache WHERE text_hash = ? AND model = ?",
                                  (h, provider.model)).fetchone()
-            if cached:
-                answer = json.loads(cached["response"])
-            else:
-                answer = classify_text(provider, prompt, text)
-                llm_calls += 1
-                if answer is not None:
-                    con.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?)",
-                                (h, provider.model, json.dumps(answer, ensure_ascii=False)))
-            result = apply_rules(text, answer)
-
+            result = apply_rules(text, json.loads(cached["response"]) if cached else None)
         con.execute(
             "INSERT OR REPLACE INTO classifications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (cid, h, result["topic"], result["sentiment"], int(result["side_effect_flag"]),
              result["reason"], result["source"], provider.model,
              datetime.now().isoformat(timespec="seconds")),
         )
-        if i % 25 == 0 or i == total:
-            con.commit()  # save progress, so an interrupted run can continue
-            print(f"  classified {i}/{total} (LLM calls so far: {llm_calls})", flush=True)
+    con.commit()
     return llm_calls
 
 

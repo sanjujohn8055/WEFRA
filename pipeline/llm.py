@@ -19,13 +19,14 @@ import urllib.request
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
+        "symptom_words": {"type": "string"},
         "side_effect_flag": {"type": "boolean"},
         "topic": {"type": "string", "enum": ["effect", "side_effect", "price_availability",
                                              "usage_question", "other", "spam"]},
         "sentiment": {"type": "string", "enum": ["positive", "neutral", "negative"]},
         "reason": {"type": "string"},
     },
-    "required": ["side_effect_flag", "topic", "sentiment", "reason"],
+    "required": ["symptom_words", "side_effect_flag", "topic", "sentiment", "reason"],
 }
 
 
