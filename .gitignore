@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+# generated files: re-create them with python main.py data/delivery_1
+output/*.db
+output/*.db-journal
