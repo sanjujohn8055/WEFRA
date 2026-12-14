@@ -93,8 +93,8 @@ def _side_effect_section(con):
         </div>""")
     return f"""
     <h2>2. Side-effect comments per product vs. openFDA</h2>
-    <p class="note">Left: how many comments our pipeline flagged as a possible side effect.
-    Below: the reactions most often reported to the US FDA for the same active ingredient
+    <p class="note">In each card: how many comments the pipeline flagged as a possible side effect,
+    and below it the reactions most often reported to the US FDA for the same active ingredient
     (number of reports). Plus <b>{orphan_flagged}</b> flagged comments whose post is unknown,
     so their product cannot be determined (they are in the review list).</p>
     <div class="cards">{''.join(cards)}</div>"""
@@ -179,21 +179,34 @@ def _quality_section(con):
         SELECT table_name,
                CASE WHEN issue LIKE 'post %does not exist' THEN 'comment points to a post that does not exist'
                     WHEN issue LIKE 'empty text%' THEN 'empty text (blank, NULL, n/a)'
-                    WHEN issue LIKE 'platform written as%' THEN 'platform name written differently'
+                    WHEN issue LIKE 'platform written as%' THEN 'platform name written differently (FB, IG, Insta, tiktok, YT, ...)'
+                    WHEN issue LIKE 'impressions % uses thousands dot' THEN 'impressions use a thousands dot (e.g. 86.073)'
                     ELSE issue END AS issue,
-               MIN(action) AS action, COUNT(*) AS n, GROUP_CONCAT(DISTINCT delivery) AS deliveries
+               CASE WHEN issue LIKE 'platform written as%' THEN 'mapped to Facebook / Instagram / TikTok / YouTube'
+                    ELSE MIN(action) END AS action, COUNT(*) AS n, GROUP_CONCAT(DISTINCT delivery) AS deliveries
         FROM data_issues GROUP BY 1, 2 ORDER BY 1, 4 DESC""")
     runs = _rows(con, "SELECT * FROM pipeline_runs ORDER BY id")
+    per_delivery = _rows(con, """
+        SELECT d.delivery,
+               (SELECT COUNT(*) FROM comments WHERE first_delivery = d.delivery) AS first_seen,
+               (SELECT COUNT(*) FROM comments WHERE last_delivery = d.delivery
+                  AND first_delivery != d.delivery AND edited_at IS NOT NULL) AS edited
+        FROM (SELECT DISTINCT delivery FROM pipeline_runs) d ORDER BY d.delivery""")
+    drs = "".join(f'<tr><td>{d["delivery"]}</td><td>{d["first_seen"]}</td><td>{d["edited"]}</td></tr>'
+                  for d in per_delivery)
     trs = "".join(f'<tr><td>{i["table_name"]}</td><td>{escape(i["issue"])}</td><td>{escape(i["action"])}</td>'
                   f'<td>{i["n"]}</td><td>{i["deliveries"]}</td></tr>' for i in issues)
-    rrs = "".join(f'<tr><td>{r["started_at"]}</td><td>{r["delivery"]}</td><td>{r["comments_in"]}</td>'
+    rrs = "".join(f'<tr><td>{r["started_at"].replace("T", " ")}</td><td>{r["delivery"]}</td><td>{r["comments_in"]}</td>'
                   f'<td>{r["new_comments"]}</td><td>{r["changed_comments"]}</td><td>{r["llm_calls"] if r["llm_calls"] is not None else "interrupted"}</td></tr>'
                   for r in runs)
     return f"""
     <h2>4. Data quality: what we found and fixed</h2>
     <table><tr><th>Table</th><th>Problem</th><th>What we did</th><th>Count</th><th>Delivery</th></tr>{trs}</table>
-    <h2>5. Pipeline runs</h2>
-    <p class="note">The LLM is only called for new or changed comment texts, and only once per unique text.</p>
+    <h2>5. Deliveries and pipeline runs</h2>
+    <table><tr><th>Delivery</th><th>Comments first seen in it</th><th>Edited comments it updated</th></tr>{drs}</table>
+    <p class="note">Every run is logged below. The LLM is only called for new or changed comment texts, and
+    only once per unique text, so running a delivery again costs 0 LLM calls. An interrupted run simply
+    continues where it stopped the next time it is started.</p>
     <table><tr><th>Started</th><th>Delivery</th><th>Comment rows</th><th>New</th><th>Changed</th>
     <th>LLM calls</th></tr>{rrs}</table>"""
 
@@ -223,6 +236,8 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-alig
 .prio.high{background:#fde8e8;color:#b3261e;font-weight:600}
 #q{width:100%;padding:8px;font-size:14px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
 details{margin-top:8px}
+@media(max-width:700px){body{padding:14px}.barrow{flex-wrap:wrap;gap:4px 10px}.lbl{width:100%}
+  table{display:block;overflow-x:auto;font-size:13px}th,td{padding:5px}}
 """
 
 JS = """
