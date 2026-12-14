@@ -2,80 +2,94 @@
 
 ## Which AI tools I used
 
-| Tool | What for |
-|---|---|
-| **Claude (Anthropic, Claude Code)** | Wrote most of the code in this repository (pipeline, SQL schema, HTML report, tests) and the first drafts of README and this log, from the case brief. It also profiled the data, ran the pipeline and tuned the prompt. I asked it to explain every part in simple English so I can explain and change it myself. |
-| **qwen2.5:3b via Ollama (local)** | The LLM *inside* the pipeline that labels each comment (topic, sentiment, side-effect flag, reason). Chosen because it runs locally for free, no API key, and no comment data leaves the machine. |
+I used two AI tools for this case:
 
-How the work was checked: every cleaning rule was checked against the actual
-data first (small pandas/SQL queries), the cleaning and side-effect rules have
-unit tests (`tests/`), and the LLM output was read in the report and the
-database, not just trusted. The mistakes below were found that way.
+- **Claude Code (Anthropic).** To be upfront: Claude wrote most of the code in
+  this repo. That includes the pipeline, the database schema, the HTML report and
+  the tests, plus first drafts of the README and this log. It also looked through
+  the data for problems, ran the pipeline and tuned the prompt. I told it what I
+  wanted, based on the brief, and asked it to explain every part in plain English
+  so I understand the code and can change it myself.
+- **qwen2.5:3b, running locally with Ollama.** This is the LLM inside the
+  pipeline. It labels each comment with a topic, a sentiment, a side-effect flag
+  and a reason. I picked it because it's free, needs no API key, and the comments
+  never leave the machine.
 
-## Things the AI got wrong, how I noticed, and what I did
+I didn't want to just trust the output. So every cleaning rule was checked
+against the real data first, the important rules have unit tests, and we read
+through the LLM's labels in the report and the database. That's how the
+mistakes below were found.
 
-### 1. The first prompt made the LLM *invent* side effects
-**What happened:** Prompt v1 contained a list of example symptoms ("dizziness,
-grogginess, dry mouth, …"). The small model started copying from that list:
-`"@ben_hh look at this 😴"` was flagged with the reason *"grogginess or tiredness
-the next day"*, and `"Sodbrennen nach 5 Minuten weg"` with *"redness and swelling"*.
-6 of the first 25 comments were flagged, most of them wrongly.
-**How I noticed:** I opened the first version of the report after 25 comments
-and read the "needs human review" list. The reasons did not match the texts.
-**Fix:** Prompt v2 makes the model first copy the **exact symptom words from the
-comment** (`symptom_words`) before deciding, adds short examples including
-negative ones ("dann brennt es wieder" = heartburn back, not a side effect), and
-explicitly lists what is *not* a side effect. I built a 30-comment test set
-(`scripts/prompt_check.py`) to compare versions: v2 got 26/30 right with
-**0 missed side effects**. I restarted the run with v2.
+## What the AI got wrong (and how we noticed)
 
-### 2. The model still confuses "the problem the product treats" with a side effect
-**What happened:** Even with v2, qwen2.5:3b flags comments like
-`"Sodbrennen nach 5 Minuten weg"` (symptom_words: "Sodbrennen"),
-`"Hat bei meinem Reflux gar nicht geholfen"` or `"still awake at 3am"`. Heartburn,
-reflux and insomnia are what the products *treat*, not side effects.
-**How I noticed:** Reading the `symptom_words` the model returned for the
-flagged comments in the database after ~400 comments.
-**What I did:** Per the brief, a false alarm is acceptable and a miss is not,
-so I did **not** let code un-flag these (a rule like "ignore 'juckt'" could hide
-"juckt jetzt viel schlimmer", which *is* a reaction). Instead the review list
-gets a **priority**: "high" when a symptom word is also found in the text,
-"check" when only the LLM flagged it. Nothing is hidden, but the reviewer starts
-with the clear cases. A bigger model is the real fix (see README "next steps").
+### 1. The first prompt made the model invent side effects
 
-### 3. My assumption that parallel requests would speed up the LLM was wrong
-**What happened:** With ~2,100 unique texts at ~5–7 s each, the first run takes
-hours. The AI suggested sending 4 requests at once (`OLLAMA_NUM_PARALLEL=4`
-plus a thread pool).
-**How I noticed:** I measured it instead of trusting it: 5.63 s per comment with
-1 worker vs. 5.74 s with 4. On a CPU the model is already using all cores, so
-parallel requests only wait for each other. The Ollama log confirmed that
-generating the answer (~9 tokens/s) is the bottleneck, not the prompt.
-**What I did:** Kept the option (`LLM_WORKERS`, useful with a GPU or a hosted
-API) but default to 1. The real time savings came from asking the LLM **once per
-unique text** (cache) — 3,030 comments became ~2,100 calls — and from Ollama
-reusing the cached system prompt between requests.
+The first version of the prompt listed example symptoms like dizziness,
+grogginess and dry mouth. The small model started copying from that list. One
+comment was just "@ben_hh look at this 😴", and it was flagged for "grogginess
+the next day". "Sodbrennen nach 5 Minuten weg" was flagged for "redness and
+swelling". After the first 25 comments, 6 were flagged and most were wrong.
 
-### 4. The LLM missed a real side effect – the safety net caught it
-**What happened:** `"Ich hatte danach Herzrasen #empfehlung"` ("I had a racing
-heart afterwards") was labelled by the LLM as *not* a side effect, with the
-reason "The person recommends the product after experiencing heart
-palpitations" – it noticed the symptom but let the hashtag win.
-**How I noticed:** listing all comments where the keyword safety net overrode
-the LLM (`source = 'llm+safety_net'`, 21 comments) and reading them.
-**Why it matters:** this is exactly why the LLM is not trusted alone for the
-side-effect rule. Without layer 2 this would have been a missed side effect.
+**How we noticed:** we opened the report early and read the review list. The
+reasons simply didn't match the comments.
 
-### Smaller things I caught
-* **Keyword false match:** the safety-net word `rot und` (rot = red) would also
-  match "B**rot und** Butter". Fixed with a word boundary (`\brot`), found while
-  reviewing the regex.
-* **Missing keywords:** the first keyword list did not contain "Wüste" (desert,
-  for dry mouth), "Bauchkrämpfe" (cramps) or "red spots". I found them by
-  comparing the LLM's `symptom_words` with what the safety net matched, and
-  added them.
-* **openFDA noise:** the first API answer's top "side effects" were
-  `OFF LABEL USE` and `DRUG INEFFECTIVE`. These are not reactions, so they are
-  filtered out.
-* **Unix timestamps:** the AI first assumed all dates were local time; for
-  `1772068860` that is ambiguous. I documented the decision (UTC) in the README.
+**Fix:** the prompt now asks the model to copy the *exact words* from the
+comment that describe a symptom before it decides anything. It also includes a
+few short examples, some of which are *not* side effects (like "dann brennt es
+wieder", where the heartburn just comes back). We tested the old and new
+versions on 30 tricky comments (`scripts/prompt_check.py`). The new one got 26
+of 30 right and missed no side effects, so the full run used that version.
+
+### 2. It mixes up "what the product treats" with a side effect
+
+Even the better prompt still flags things like "Sodbrennen weg", "hat bei
+meinem Reflux nicht geholfen" or "still awake at 3am". Heartburn, reflux and
+bad sleep are what the products are *for*. They aren't side effects.
+
+**How we noticed:** by reading the symptom words the model returned for the
+flagged comments in the database.
+
+**What I did about it:** the brief says a false alarm is fine but a missed side
+effect is not. So I didn't want code that quietly un-flags these. A rule like
+"ignore itching" would also hide "the itching got much worse", and that *is* a
+reaction. Instead, the review list now has a priority. "High" means a symptom
+word is also in the text. "Check" means only the LLM flagged it. Nothing gets
+hidden, but the reviewer can start with the clear cases. The real fix would be a
+bigger model.
+
+### 3. Running requests in parallel didn't make it faster
+
+Labelling about 2,100 unique texts at 5 to 7 seconds each takes hours. Claude
+suggested sending 4 requests to Ollama at the same time.
+
+**How we noticed:** we timed it instead of assuming. It was 5.6 seconds per
+comment with 1 request and 5.7 seconds with 4. On a CPU the model already uses
+every core, so the extra requests just wait their turn. The setting is still
+there (`LLM_WORKERS`) for a GPU or a hosted API, but it defaults to 1. What
+actually saved time was asking the LLM only once per unique text. Lots of
+comments are exact copies, so 3,030 comments needed about 2,100 calls.
+
+### 4. The model missed a real side effect, but the safety net caught it
+
+"Ich hatte danach Herzrasen #empfehlung" means "I had a racing heart afterwards".
+The LLM said it was *not* a side effect, and its reason was "the person
+recommends the product after experiencing heart palpitations". It saw the
+symptom and still let the hashtag win.
+
+**How we noticed:** we went through all 21 comments where the keyword safety net
+overruled the LLM.
+
+**Why it matters:** this is exactly why I don't rely on the LLM alone for side
+effects. Without the keyword check, this one would have been missed.
+
+### Smaller things
+
+- The keyword "rot und" (German for "red and") would also have matched "Brot und
+  Butter". We added a word boundary to fix it.
+- The first keyword list was missing "Wüste" (as in "my mouth is like a
+  desert"), "Bauchkrämpfe" and "red spots". We found them by comparing what the
+  LLM flagged with what the keywords caught.
+- openFDA's top "side effects" included `OFF LABEL USE` and `DRUG INEFFECTIVE`.
+  Those describe how the drug was used, not a reaction, so they're filtered out.
+- Unix timestamps in the data could be read as UTC or as local time. I went with
+  UTC and noted it in the README.
