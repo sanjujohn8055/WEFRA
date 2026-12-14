@@ -130,6 +130,8 @@ def _monthly_section(con):
                SUM(k.side_effect_flag) AS flagged
         FROM comments c JOIN classifications k ON k.comment_id = c.comment_id
         WHERE c.created_at IS NOT NULL GROUP BY month ORDER BY month""")
+    if not data:
+        return ""
     top = max(r["total"] for r in data)
     cols = "".join(
         f'<div class="col" title="{r["month"]}: {r["total"]} comments, {r["flagged"]} possible side effects">'
@@ -154,9 +156,9 @@ def _monthly_section(con):
 def _sentiment_section(con):
     data = _rows(con, """
         SELECT p.product_name, ca.campaign_id, ca.campaign_name,
-               SUM(k.sentiment = 'positive') AS positive,
-               SUM(k.sentiment = 'neutral')  AS neutral,
-               SUM(k.sentiment = 'negative') AS negative,
+               SUM(CASE WHEN k.sentiment = 'positive' THEN 1 ELSE 0 END) AS positive,
+               SUM(CASE WHEN k.sentiment = 'neutral' THEN 1 ELSE 0 END)  AS neutral,
+               SUM(CASE WHEN k.sentiment = 'negative' THEN 1 ELSE 0 END) AS negative,
                COUNT(*) AS total
         FROM classifications k
         JOIN comments  c  ON c.comment_id = k.comment_id
@@ -164,7 +166,7 @@ def _sentiment_section(con):
         JOIN campaigns ca ON ca.campaign_id = po.campaign_id
         JOIN products  p  ON p.product_id = ca.product_id
         WHERE k.topic != 'spam' AND c.comment_text != ''
-        GROUP BY ca.campaign_id ORDER BY p.product_id, ca.start_date""")
+        GROUP BY ca.campaign_id, p.product_id ORDER BY p.product_id, ca.start_date""")
     bars, table = [], []
     for r in data:
         segs = "".join(
@@ -328,14 +330,14 @@ def _overview(con):
     tiles = "".join(f'<div class="tile"><div class="big">{v:,}</div>{k}</div>' for k, v in stats)
     topics = _rows(con, """
         SELECT COALESCE(p.product_name, 'unknown post') AS product,
-               SUM(k.topic='effect') AS effect, SUM(k.topic='side_effect') AS side_effect,
-               SUM(k.topic='price_availability') AS price, SUM(k.topic='usage_question') AS usage,
-               SUM(k.topic='other') AS other, SUM(k.topic='spam') AS spam, COUNT(*) AS total
+               SUM(CASE WHEN k.topic = 'effect' THEN 1 ELSE 0 END) AS effect, SUM(CASE WHEN k.topic = 'side_effect' THEN 1 ELSE 0 END) AS side_effect,
+               SUM(CASE WHEN k.topic = 'price_availability' THEN 1 ELSE 0 END) AS price, SUM(CASE WHEN k.topic = 'usage_question' THEN 1 ELSE 0 END) AS usage,
+               SUM(CASE WHEN k.topic = 'other' THEN 1 ELSE 0 END) AS other, SUM(CASE WHEN k.topic = 'spam' THEN 1 ELSE 0 END) AS spam, COUNT(*) AS total
         FROM classifications k JOIN comments c ON c.comment_id = k.comment_id
         LEFT JOIN posts po ON po.post_id = c.post_id
         LEFT JOIN campaigns ca ON ca.campaign_id = po.campaign_id
         LEFT JOIN products p ON p.product_id = ca.product_id
-        GROUP BY 1 ORDER BY p.product_id IS NULL, p.product_id""")
+        GROUP BY p.product_id, p.product_name ORDER BY p.product_id IS NULL, p.product_id""")
     keys = [("effect", "effect"), ("side effect", "side_effect"), ("price / availability", "price"),
             ("usage question", "usage"), ("other", "other"), ("spam", "spam")]
     colors = list(TOPIC_COLORS.values())
@@ -355,19 +357,35 @@ def _overview(con):
     <th>Usage question</th><th>Other</th><th>Spam</th><th>Total</th></tr>{trs}</table></details>"""
 
 
+def _issue_group(issue, action):
+    """Short name for a kind of data problem, so similar rows are counted together."""
+    if issue.startswith("post ") and issue.endswith("does not exist"):
+        return "comment points to a post that does not exist", action
+    if issue.startswith("empty text"):
+        return "empty text (blank, NULL, n/a)", action
+    if issue.startswith("platform written as"):
+        return ("platform name written differently (FB, IG, Insta, tiktok, YT, ...)",
+                "mapped to Facebook / Instagram / TikTok / YouTube")
+    if issue.startswith("impressions") and issue.endswith("uses thousands dot"):
+        return "impressions use a thousands dot (e.g. 86.073)", action
+    if issue == "older version of an already edited comment":
+        return "older version of an already edited comment (re-running delivery_1 after delivery_2)", action
+    return issue, action
+
+
 def _quality_section(con):
-    issues = _rows(con, """
-        SELECT table_name,
-               CASE WHEN issue LIKE 'post %does not exist' THEN 'comment points to a post that does not exist'
-                    WHEN issue LIKE 'empty text%' THEN 'empty text (blank, NULL, n/a)'
-                    WHEN issue LIKE 'platform written as%' THEN 'platform name written differently (FB, IG, Insta, tiktok, YT, ...)'
-                    WHEN issue LIKE 'impressions % uses thousands dot' THEN 'impressions use a thousands dot (e.g. 86.073)'
-                    WHEN issue = 'older version of an already edited comment'
-                         THEN 'older version of an already edited comment (re-running delivery_1 after delivery_2)'
-                    ELSE issue END AS issue,
-               CASE WHEN issue LIKE 'platform written as%' THEN 'mapped to Facebook / Instagram / TikTok / YouTube'
-                    ELSE MIN(action) END AS action, COUNT(*) AS n, GROUP_CONCAT(DISTINCT delivery) AS deliveries
-        FROM data_issues GROUP BY 1, 2 ORDER BY 1, 4 DESC""")
+    # Group the logged problems into kinds (e.g. all "post PO9xxx does not exist" rows
+    # become one line). Done in Python, which keeps the SQL the same for SQLite and PostgreSQL.
+    groups = {}
+    for r in _rows(con, "SELECT table_name, issue, action, delivery FROM data_issues ORDER BY id"):
+        issue, action = _issue_group(r["issue"], r["action"])
+        g = groups.setdefault((r["table_name"], issue), {"table_name": r["table_name"], "issue": issue,
+                                                         "action": action, "n": 0, "deliveries": set()})
+        g["n"] += 1
+        g["deliveries"].add(r["delivery"])
+    issues = sorted(groups.values(), key=lambda g: (g["table_name"], -g["n"]))
+    for g in issues:
+        g["deliveries"] = ",".join(sorted(g["deliveries"]))
     runs = _rows(con, "SELECT * FROM pipeline_runs ORDER BY id")
     per_delivery = _rows(con, """
         SELECT d.delivery,

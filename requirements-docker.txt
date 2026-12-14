@@ -1,0 +1,2 @@
+# Only needed for the Docker / PostgreSQL setup. The normal SQLite run needs no packages.
+psycopg[binary]==3.2.3

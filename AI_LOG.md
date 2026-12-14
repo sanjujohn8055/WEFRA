@@ -93,3 +93,9 @@ effects. Without the keyword check, this one would have been missed.
   Those describe how the drug was used, not a reaction, so they're filtered out.
 - Unix timestamps in the data could be read as UTC or as local time. I went with
   UTC and noted it in the README.
+- Docker (bonus C) was also written by Claude. The first PostgreSQL test crashed:
+  some report queries used SQLite-only tricks (`SUM(x = 'y')`, `GROUP_CONCAT`,
+  `INSERT OR REPLACE`), and `--skip-llm` left the database with no labels at all,
+  so the report had nothing to draw. We switched to SQL that both databases
+  understand and made `--skip-llm` use the saved answers. After that, the
+  PostgreSQL run gave exactly the same CSV as the SQLite run.

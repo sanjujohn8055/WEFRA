@@ -111,7 +111,8 @@ def _ask_llm_for_unique_texts(con, provider, prompt, comment_ids):
         answers = pool.map(lambda text: (text, classify_text(provider, prompt, text)), todo)
         for i, (text, answer) in enumerate(answers, start=1):
             if answer is not None:  # failed answers are not cached, so they are retried next run
-                con.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?)",
+                con.execute("INSERT INTO llm_cache VALUES (?, ?, ?) ON CONFLICT (text_hash) "
+                            "DO UPDATE SET model = excluded.model, response = excluded.response",
                             (text_hash(text), provider.model, json.dumps(answer, ensure_ascii=False)))
             if i % 25 == 0 or i == len(todo):
                 con.commit()  # save progress, so an interrupted run can continue
@@ -119,13 +120,16 @@ def _ask_llm_for_unique_texts(con, provider, prompt, comment_ids):
     return len(todo)
 
 
-def classify_comments(con, comment_ids):
-    """Classify the given comments and store the results. Returns the number of LLM calls."""
+def classify_comments(con, comment_ids, cache_only=False):
+    """Classify the given comments and store the results. Returns the number of LLM calls.
+
+    cache_only=True (used by --skip-llm) makes no LLM calls: comments whose text is in
+    the cache get that answer, the rest get the safe fallback and are retried next run."""
     if not comment_ids:
         return 0
     provider = get_provider()
     prompt = PROMPT_FILE.read_text(encoding="utf-8")
-    llm_calls = _ask_llm_for_unique_texts(con, provider, prompt, comment_ids)
+    llm_calls = 0 if cache_only else _ask_llm_for_unique_texts(con, provider, prompt, comment_ids)
 
     # Step B: label every comment, using the cached LLM answer for its text.
     for cid in comment_ids:
@@ -140,7 +144,12 @@ def classify_comments(con, comment_ids):
                                  (h, provider.model)).fetchone()
             result = apply_rules(text, json.loads(cached["response"]) if cached else None)
         con.execute(
-            "INSERT OR REPLACE INTO classifications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            """INSERT INTO classifications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (comment_id) DO UPDATE SET text_hash = excluded.text_hash,
+                 topic = excluded.topic, sentiment = excluded.sentiment,
+                 side_effect_flag = excluded.side_effect_flag, reason = excluded.reason,
+                 source = excluded.source, model = excluded.model,
+                 classified_at = excluded.classified_at""",
             (cid, h, result["topic"], result["sentiment"], int(result["side_effect_flag"]),
              result["reason"], result["source"], provider.model,
              datetime.now().isoformat(timespec="seconds")),

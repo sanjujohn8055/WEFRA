@@ -70,6 +70,51 @@ $env:LLM_PROVIDER="openai"; $env:OPENAI_API_KEY="..."; $env:LLM_MODEL="gpt-4o-mi
 The LLM cache is stored per model, so switching models re-labels everything
 with the new model, while re-running with the same model costs nothing.
 
+### Run everything with Docker (bonus C)
+
+Docker starts three small "boxes" (containers) for you, so you don't need to
+install Python, a database or Ollama yourself:
+
+| Container | What it does |
+|---|---|
+| `db` | **PostgreSQL** database (instead of the SQLite file) |
+| `ollama` | the local LLM; downloads `qwen2.5:3b` the first time (~2 GB) |
+| `pipeline` | runs `main.py` on every folder in `data/` (delivery_1, then delivery_2, ...) and then shows the report |
+
+```bash
+docker compose up --build
+# then open http://localhost:8080/report.html
+```
+
+**Quick run** (no model download, about a minute): the LLM answers from my own
+run are saved in `data/llm_cache_qwen2.5-3b.json`. They are always loaded into
+the database first, so even the full run only asks the LLM about texts it has
+never seen. To skip the LLM container completely:
+
+```bash
+SKIP_LLM=1 docker compose up --build db pipeline          # Mac / Linux
+$env:SKIP_LLM=1; docker compose up --build db pipeline    # Windows PowerShell
+```
+
+With `SKIP_LLM=1` a comment that is not in the saved answers gets the safe
+fallback (flagged for review) and is sent to the LLM on the next normal run.
+
+How it works:
+
+* The same code runs on both databases. `pipeline/db.py` picks PostgreSQL when the
+  `DATABASE_URL` setting starts with `postgres`, otherwise SQLite. The SQL uses only
+  things both understand (`ON CONFLICT`, `CASE WHEN`, `RETURNING`); the small
+  `PostgresConnection` class turns SQLite's `?` placeholders into PostgreSQL's `%s`.
+* The database lives in a Docker volume, so `docker compose up` a second time
+  re-runs the deliveries and finds **0 new comments and 0 duplicates**, exactly like
+  the SQLite version. `docker compose down -v` deletes the volume for a clean start.
+* `data/` and `output/` are shared with your computer: drop a new delivery folder
+  into `data/` and restart (`docker compose restart pipeline`); the CSV and report
+  appear in your normal `output/` folder.
+* Tested: the PostgreSQL run gives the identical `classified_comments.csv` as the
+  SQLite run (3,464 comments, 491 flagged), and a new test comment went through
+  the Ollama container live.
+
 ---
 
 ### What the report shows
@@ -94,7 +139,7 @@ Every chart shows its numbers on hover and has a "Show as table" option.
 ```
 main.py                    one command per delivery folder: python main.py data/delivery_2
 pipeline/
-  db.py                    SQLite schema (tables, keys, relationships)
+  db.py                    schema (tables, keys, relationships); SQLite or PostgreSQL
   clean.py                 small cleaning functions (dates, numbers, ids, text)
   load.py                  reads a delivery folder, cleans and upserts each table
   openfda.py               top side effects per active ingredient (openFDA count API)
@@ -107,6 +152,9 @@ evaluate.py                bonus A
 watch.py                   bonus B
 tests/test_clean.py        unit tests
 scripts/prompt_check.py    quick prompt test set
+scripts/llm_cache.py       export / import the saved LLM answers (JSON lines)
+Dockerfile, docker-compose.yml, docker/run.py, requirements-docker.txt   bonus C
+data/llm_cache_qwen2.5-3b.json   saved LLM answers, so Docker needs no model to reproduce my results
 data/delivery_1, delivery_2    the exports
 ```
 
@@ -370,6 +418,7 @@ sentiment values) make sure the answer is always valid JSON with allowed values.
   ("von Gastrelle…"), so we could at least assign the product.
 * **Sharper openFDA query**: only count reports where the drug is the *suspect*
   drug and the route matches (topical for the cream).
-* **Docker + PostgreSQL** (bonus C) and a proper scheduler for `watch.py`.
+* **A proper scheduler** for `watch.py` (cron or a small Docker service), and a
+  GPU-enabled Ollama container for faster first runs.
 * **Speed**: on a laptop CPU the 3B model needs ~3–5 s per comment. A GPU or a
   hosted API would make the first full run minutes instead of hours.

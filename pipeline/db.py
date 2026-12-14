@@ -1,10 +1,19 @@
-"""Database: opening the SQLite file and creating the tables.
+"""Database: opening the connection and creating the tables.
+
+Two database engines are supported, with the same SQL:
+  * SQLite (default): a file, output/wefra.db. Nothing to install.
+  * PostgreSQL: used when DATABASE_URL is set, e.g. in Docker
+    (DATABASE_URL=postgresql://wefra:wefra@db:5432/wefra). Needs `pip install psycopg[binary]`.
+
+All SQL in the project is written so both engines understand it: "?" placeholders
+(translated for PostgreSQL below) and INSERT ... ON CONFLICT for upserts.
 
 Every table uses CREATE TABLE IF NOT EXISTS, so running the pipeline again
 never breaks or wipes the database. All loading code uses "upsert"
 (INSERT ... ON CONFLICT DO UPDATE), so a record that already exists is
 updated instead of duplicated.
 """
+import os
 import sqlite3
 from pathlib import Path
 
@@ -119,7 +128,13 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
 
 
 def connect(path=DB_PATH):
-    """Open the database (creating the file and tables if needed)."""
+    """Open the database (creating the tables if needed).
+
+    PostgreSQL if the DATABASE_URL environment variable is set, otherwise SQLite.
+    """
+    url = os.getenv("DATABASE_URL")
+    if url and url.startswith("postgres"):
+        return PostgresConnection(url)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row          # rows behave like dicts: row["topic"]
@@ -128,10 +143,54 @@ def connect(path=DB_PATH):
     return con
 
 
+class Row(tuple):
+    """A result row that works like sqlite3.Row: row[0] and row["name"] both work."""
+    def __new__(cls, names, values):
+        row = super().__new__(cls, values)
+        row._names = names
+        return row
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return super().__getitem__(self._names.index(key))
+        return super().__getitem__(key)
+
+    def keys(self):
+        return list(self._names)
+
+
+class PostgresConnection:
+    """A small wrapper so PostgreSQL can be used exactly like the sqlite3 connection:
+    con.execute(sql, params), con.commit(), con.close().
+
+    The only translation needed: SQLite writes placeholders as "?", psycopg as "%s".
+    """
+    def __init__(self, url):
+        import psycopg  # only needed for PostgreSQL, so imported here
+        self._con = psycopg.connect(url, row_factory=self._row_factory)
+        # Same tables as SQLite; only the auto-numbered id column is written differently.
+        self._con.execute(SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY"))
+        self._con.commit()
+
+    @staticmethod
+    def _row_factory(cursor):
+        names = [c.name for c in cursor.description] if cursor.description else []
+        return lambda values: Row(names, values)
+
+    def execute(self, sql, params=()):
+        return self._con.execute(sql.replace("?", "%s"), params)
+
+    def commit(self):
+        self._con.commit()
+
+    def close(self):
+        self._con.close()
+
+
 def log_issue(con, delivery, table, record_id, issue, action):
     """Write one data problem into data_issues (ignored if already logged)."""
     con.execute(
-        "INSERT OR IGNORE INTO data_issues (delivery, table_name, record_id, issue, action) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO data_issues (delivery, table_name, record_id, issue, action) "
+        "VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (delivery, table, record_id, issue, action),
     )

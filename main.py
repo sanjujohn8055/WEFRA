@@ -47,22 +47,21 @@ def run(folder, skip_llm=False):
     # interrupted run is visible in the history.
     run_id = con.execute(
         "INSERT INTO pipeline_runs (delivery, started_at, comments_in, new_comments, "
-        "changed_comments) VALUES (?, ?, ?, ?, ?)",
-        (delivery, started, n_rows, len(new_ids), len(changed_ids))).lastrowid
+        "changed_comments) VALUES (?, ?, ?, ?, ?) RETURNING id",
+        (delivery, started, n_rows, len(new_ids), len(changed_ids))).fetchone()[0]
     con.commit()
 
     print("[2/4] Enriching with openFDA")
     openfda.enrich(con)
     con.commit()
 
-    llm_calls = 0
+    todo = classify.ids_needing_classification(con)
     if skip_llm:
-        print("[3/4] Skipping LLM (--skip-llm)")
+        print(f"[3/4] Labelling {len(todo)} comments from the LLM cache only (--skip-llm)")
     else:
-        todo = classify.ids_needing_classification(con)
         print(f"[3/4] Classifying {len(todo)} comments with the LLM")
-        llm_calls = classify.classify_comments(con, todo)
-        print(f"  LLM calls: {llm_calls} (the rest came from the cache or were empty)")
+    llm_calls = classify.classify_comments(con, todo, cache_only=skip_llm)
+    print(f"  LLM calls: {llm_calls} (the rest came from the cache or were empty)")
 
     con.execute("UPDATE pipeline_runs SET llm_calls = ? WHERE id = ?", (llm_calls, run_id))
     con.commit()

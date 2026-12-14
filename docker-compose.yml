@@ -1,0 +1,50 @@
+# Bonus C: run everything with one command
+#
+#   docker compose up --build            full run: PostgreSQL + Ollama + pipeline
+#   SKIP_LLM=1 docker compose up --build db pipeline     quick run: only the saved LLM answers, no model download
+#
+# Then open http://localhost:8080/report.html
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: wefra
+      POSTGRES_PASSWORD: wefra
+      POSTGRES_DB: wefra
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wefra"]
+      interval: 3s
+      retries: 20
+
+  ollama:
+    image: ollama/ollama:latest
+    # start the Ollama server, then download the model (only the first time)
+    entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 5; ollama pull ${LLM_MODEL:-qwen2.5:3b}; wait"]
+    volumes:
+      - ollama:/root/.ollama
+
+  pipeline:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+        required: false        # so the quick run can start without Ollama
+    environment:
+      DATABASE_URL: postgresql://wefra:wefra@db:5432/wefra
+      OLLAMA_URL: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      SKIP_LLM: ${SKIP_LLM:-0}
+      IMPORT_LLM_CACHE: ${IMPORT_LLM_CACHE:-1}
+    volumes:
+      - ./data:/app/data          # new delivery folders are picked up on the next run
+      - ./output:/app/output      # report.html and classified_comments.csv appear on your computer
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
+  ollama:

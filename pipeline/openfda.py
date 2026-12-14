@@ -59,7 +59,9 @@ def enrich(con):
             continue
         now = datetime.now().isoformat(timespec="seconds")
         for rank, r in enumerate(reactions, start=1):
-            con.execute("INSERT OR REPLACE INTO openfda_reactions VALUES (?, ?, ?, ?, ?)",
+            con.execute("INSERT INTO openfda_reactions VALUES (?, ?, ?, ?, ?) "
+                        "ON CONFLICT (ingredient_name, reaction) DO UPDATE SET rank = excluded.rank, "
+                        "report_count = excluded.report_count, fetched_at = excluded.fetched_at",
                         (ingredient, rank, r["term"].title(), r["count"], now))
         print(f"  openFDA: {ingredient}: {len(reactions)} reactions stored")
     return len(ingredients)
