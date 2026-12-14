@@ -212,8 +212,7 @@ Result on the real data (the "Pipeline runs" table at the bottom of the report):
 
 Delivery 2's 69 known comments: 30 were really edited (15 of them added a side
 effect, e.g. *"— NACHTRAG: Stundenlang komischer Metallgeschmack"*; all 15 are
-flagged), the other 39 were identical or only differed by spaces, so the LLM
-was not called for them.
+flagged), the other 39 were identical, so the LLM was not called for them.
 
 Note: the first delivery_1 run was interrupted twice (the cloud machine
 restarted / a time limit) and simply resumed with the same command, because
@@ -243,7 +242,7 @@ in section 4 of the report.
 | comments | `created_at` in **6 formats**: `2026-05-25 20:33:00`, ISO `…T…Z`, `11.08.2026 17:52`, `12/31/2025 02:16 PM`, Unix time `1772068860` | all converted to `YYYY-MM-DD HH:MM:SS` | `MM/DD/YYYY` was checked against the data: the first number is never > 12, the second often is, so it is US month/day. Unknown future formats raise an error instead of being silently dropped |
 | comments | text `NULL`, `n/a`, blank (42 rows) | kept the row, empty text, labelled `other / neutral / false` without the LLM | nothing to analyse; keeping them keeps the comment counts honest |
 | comments | HTML entities `&lt;3` | decoded to `<3` | so the LLM and the report see the real text |
-| comments | leading/trailing spaces and line breaks | trimmed | otherwise an unchanged comment would look "edited" (it happens in delivery 2!) |
+| comments | leading/trailing spaces and line breaks (e.g. `CM001460`) | trimmed | cleaner text; and edits are detected on the cleaned text, so a later export that only changes spacing does not trigger a new LLM call |
 | comments | 25 comments (delivery 1) point to posts that do not exist (`PO9xxx`) | see the question below | |
 | openFDA | top results include `OFF LABEL USE`, `DRUG INEFFECTIVE` | filtered out | these describe how a drug was used, not a side effect |
 
