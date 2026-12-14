@@ -104,7 +104,7 @@ CM000102,price_availability,positive,false,The user is praising the price of the
 CM000103,effect,positive,false,"The user's sensitive skin did not react negatively, and they are positive about the product."
 CM000104,price_availability,positive,false,The user is happy with the price and availability of the product.
 CM000105,usage_question,neutral,false,Asks about the duration of use without breaks.
-CM000106,usage_question,neutral,false,Asks about the recommended daily dose of the product.
+CM000106,usage_question,neutral,false,Asks about the correct dosage of the product.
 CM000107,effect,positive,false,The user likes the product and keeps it in their pocket.
 CM000108,side_effect,negative,true,The itchiness returns after the product's effect wears off.
 CM000109,effect,positive,false,The person considers the product a lifesaver after spicy food
@@ -274,7 +274,7 @@ CM000272,effect,positive,false,The eczema got better with Dermolyx
 CM000273,effect,positive,false,The person praises the cream for its effectiveness in treating dry and itchy hands.
 CM000274,effect,positive,false,The product works quickly for heartburn.
 CM000275,effect,negative,false,The heartburn aid did not work for the user.
-CM000276,side_effect,positive,true,The user experienced a strange dry mouth sensation after using the product.
+CM000276,side_effect,negative,true,"The user experienced a dry mouth after using the product, which they consider a side effect."
 CM000277,effect,positive,false,The product tastes minty and works as expected.
 CM000278,other,neutral,false,The comment is about a known actress and does not mention the product's effects.
 CM000279,effect,negative,false,Does not work and is considered a waste of money.
@@ -404,7 +404,7 @@ CM000402,effect,positive,false,The person sleeps faster after taking Calmeryn
 CM000403,usage_question,positive,false,"Asks for a recommendation, no side effects mentioned."
 CM000404,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
 CM000405,effect,negative,false,The heartburn aid did not work for the user.
-CM000406,price_availability,positive,false,The user mentions the product is available at a good price.
+CM000406,price_availability,positive,false,The comment mentions the product is available for a good price.
 CM000407,other,neutral,false,The comment is just tagging another user without mentioning the product.
 CM000408,usage_question,neutral,false,Asks if the product can be taken with blood pressure medications.
 CM000409,spam,negative,false,"Promoting a money-making trick, not related to the products."
@@ -515,7 +515,7 @@ CM000513,side_effect,negative,true,"Failed to induce sleep, writer is still awak
 CM000514,effect,positive,false,"The person says they fall asleep faster after taking Calmeryn, which is positive."
 CM000515,price_availability,negative,false,"The price has increased again, which is not acceptable."
 CM000516,usage_question,neutral,false,Asks about the safety of using Gastrelle during pregnancy.
-CM000517,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
+CM000517,side_effect,negative,true,The eczema got worse after using Dermolyx
 CM000518,effect,positive,false,The product has a mint taste and works quickly.
 CM000519,effect,positive,false,The product works for sleep problems.
 CM000520,usage_question,neutral,false,Asks about the maximum daily dose
@@ -530,8 +530,8 @@ CM000528,other,positive,false,"The comment is a positive one about a video, not 
 CM000529,effect,positive,false,"The user praises the cream for its effectiveness on dry, itchy hands."
 CM000530,side_effect,positive,true,Safety net: symptom word 'side effect' found. (LLM said: The user expresses no side effects and feels grateful.)
 CM000531,usage_question,positive,false,Asks for recommendation and likes the music in the ad.
-CM000532,price_availability,positive,false,Asks about the availability of Calmeryn Night during a break in production.
-CM000533,spam,negative,false,"Promotional message about making money, not related to the products."
+CM000532,side_effect,negative,true,The user experienced a very dry mouth and dizzy feeling after using Calmeryn Night.
+CM000533,side_effect,negative,true,"Writer experienced small blisters after applying the cream, which is a side effect."
 CM000534,effect,negative,false,The heartburn treatment did not help with the reflux.
 CM000535,price_availability,negative,false,"The price of the product has increased, which is not acceptable to the commenter."
 CM000536,effect,positive,false,The commenter prefers the traditional medicine over the new one.
@@ -804,7 +804,7 @@ CM000802,spam,negative,false,"Promoting a money-making trick, not related to the
 CM000803,usage_question,neutral,false,Asks about the timing of taking the product.
 CM000804,effect,positive,false,"The eczema patches are almost gone, so the cream works well."
 CM000805,effect,positive,false,The user recommends the cream for dry itchy hands.
-CM000806,side_effect,positive,true,"The cream stopped itching in one day, which is seen as a positive effect."
+CM000806,side_effect,positive,true,"The cream stopped the itch in one day, which is seen as a positive effect."
 CM000807,other,neutral,false,"Tags a friend, says nothing about the product."
 CM000808,side_effect,negative,true,"The cream causes dry, itchy hands."
 CM000809,side_effect,negative,true,The heartburn returns after the product's effect wears off.
@@ -1161,9 +1161,9 @@ CM001159,effect,positive,false,"First quiet night in months, the product works."
 CM001160,side_effect,negative,true,"The heartburn disappeared quickly, but the writer felt it return later."
 CM001161,price_availability,negative,false,The user complains about the price of the product.
 CM001162,other,neutral,false,Empty comment
-CM001163,effect,positive,false,The person had a good night of sleep after using the product.
+CM001163,effect,positive,false,The person had good sleep after taking the product.
 CM001164,spam,negative,false,The comment is a pharmaceutical advertisement and negative towards the product.
-CM001165,price_availability,neutral,false,Asks about safety while breastfeeding
+CM001165,usage_question,neutral,false,Asks about safety while breastfeeding
 CM001166,side_effect,negative,true,The person experienced a headache after taking the tablets.
 CM001167,other,positive,false,The comment is a positive reaction to a video.
 CM001168,side_effect,negative,true,The heartburn relief tablet did not prevent a strong feeling after eating spicy food.
@@ -1437,7 +1437,7 @@ CM001435,effect,negative,false,"Does not work, customer returns the product and 
 CM001436,side_effect,negative,true,"The eczema itch was stopped quickly, which could be a side effect."
 CM001437,usage_question,positive,false,Asks about the correct way to use the product.
 CM001438,effect,positive,false,"The user praises the cream for its effectiveness on dry, itchy hands."
-CM001439,effect,positive,false,"The heartburn relief works quickly, the person is grateful."
+CM001439,side_effect,negative,true,The heartburn relief tablet worked quickly but caused discomfort afterwards.
 CM001440,effect,positive,false,The person had a good night of sleep after using the product.
 CM001441,side_effect,negative,true,"The heartburn relief did not work, causing frustration."
 CM001442,other,neutral,false,The comment is about an actress and does not mention the product.
@@ -1576,7 +1576,7 @@ CM001574,side_effect,positive,true,"The itching returns after one day, considere
 CM001575,side_effect,negative,true,The cream caused a strong burning feeling on the skin.
 CM001576,other,neutral,false,Empty comment
 CM001577,usage_question,positive,false,"Asks about the advertisement and music, no side effects mentioned."
-CM001578,usage_question,neutral,false,Asks if the product is suitable for teenagers.
+CM001578,side_effect,negative,true,"The user experienced constipation after using Gastrelle, a heartburn chewable tablet."
 CM001579,effect,positive,false,The user reports falling asleep faster after taking the sleep aid.
 CM001580,effect,neutral,false,"The product works, but the mother's kidney values increased, which concerns the doctor."
 CM001581,usage_question,positive,false,The user recommends the product and keeps it in their bag.
@@ -1678,12 +1678,12 @@ CM001676,effect,negative,false,The user prefers the old version of the product.
 CM001677,usage_question,neutral,false,Asks about the dosage of the product with a reference to wine
 CM001678,usage_question,neutral,false,Asks if the product can be used on the face.
 CM001679,price_availability,positive,false,The product is in high demand and sold out in the area.
-CM001680,effect,positive,false,The user praises the cream for its effectiveness on dry and itchy hands.
+CM001680,effect,positive,false,The cream works well for dry and itchy hands.
 CM001681,effect,positive,false,The product tastes good and works well.
 CM001682,spam,negative,false,"Promotional message, no product-related sentiment expressed."
 CM001683,price_availability,positive,false,The user expresses interest in buying the product by asking for a bigger pack.
 CM001684,effect,positive,false,The person expresses a positive sentiment towards the product after seeing it on TV.
-CM001685,usage_question,neutral,false,Asks if the product is suitable for babies and mentions a recommendation.
+CM001685,side_effect,negative,true,The cream caused a strong burning sensation on the skin.
 CM001686,usage_question,positive,false,Asks for a recommendation about the product.
 CM001687,usage_question,neutral,false,Asks if the product is suitable for babies and mentions a recommendation.
 CM001688,price_availability,neutral,false,Asks where to buy the product.
@@ -1818,7 +1818,7 @@ CM001816,spam,neutral,false,The comment is an advertisement for crypto signals.
 CM001817,usage_question,neutral,false,The user is asking about the product's usage.
 CM001818,side_effect,negative,true,"Failed to induce sleep, leading to staying awake at 3am."
 CM001819,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
-CM001820,usage_question,positive,false,The comment is a recommendation and does not describe any symptoms or side effects.
+CM001820,usage_question,positive,false,The comment is a recommendation and asks for a product recommendation.
 CM001821,effect,positive,false,The person had a good night of sleep after using the product.
 CM001822,effect,positive,false,"The cream works well for dry, itchy hands."
 CM001823,usage_question,neutral,false,The user is asking about the correct usage of the product on the face.
@@ -2059,7 +2059,7 @@ CM002057,spam,negative,false,"The comment is an ad for a giveaway, not a review 
 CM002058,effect,positive,false,"Stopped itching in a day, recommended the product."
 CM002059,usage_question,positive,false,The comment is asking about the product's first use.
 CM002060,effect,positive,false,"The person can sleep without itching, so the product works well."
-CM002061,usage_question,neutral,false,Asks about the frequency of use of the product.
+CM002061,usage_question,neutral,false,Asks about how often the product can be used.
 CM002062,usage_question,neutral,false,Asks about the correct timing to use the cream.
 CM002063,effect,negative,false,No difference after two weeks of use.
 CM002064,other,positive,false,"The comment is a positive one about a video, not related to the product."
@@ -2101,7 +2101,7 @@ CM002099,side_effect,negative,true,"Asks if the product can be taken with blood 
 CM002100,spam,negative,false,"Promoting a money-making trick, not related to the product."
 CM002101,side_effect,positive,true,"The cream stopped the itch in one day, which is seen as a positive effect."
 CM002102,effect,positive,false,The cream relieved itching in a day.
-CM002103,usage_question,positive,false,Asks about the product's use on the face.
+CM002103,side_effect,negative,true,Skin became red and swollen after using the cream.
 CM002104,usage_question,positive,false,The writer likes the ad and music but does not mention the product's effectiveness or side effects.
 CM002105,price_availability,negative,false,Product is sold out in the city where the comment was made.
 CM002106,side_effect,negative,true,The product caused dry mouth and dizziness.
@@ -2149,7 +2149,7 @@ CM002147,price_availability,negative,false,The price increase is mentioned as a 
 CM002148,effect,positive,false,The sleep aid works and the user is satisfied.
 CM002149,usage_question,neutral,false,The user is asking about the product's usage.
 CM002150,effect,positive,false,"First quiet night in months, the product works."
-CM002151,side_effect,negative,true,The cream caused redness and swelling on the skin.
+CM002151,side_effect,negative,true,"The eczema cream caused redness, swelling, and blisters on the skin."
 CM002152,side_effect,negative,true,The heartburn relief tablet worked quickly but caused discomfort afterwards.
 CM002153,other,positive,false,The comment is a positive reaction to a video.
 CM002154,spam,negative,false,The comment is a complaint about pharmaceutical advertising.
@@ -2265,7 +2265,7 @@ CM002263,effect,negative,false,Does not work and the person feels they wasted th
 CM002264,usage_question,neutral,false,Asks if the product can be taken with blood pressure medications.
 CM002265,usage_question,neutral,false,The user is asking about the correct dosage.
 CM002266,effect,negative,false,The product is too oily and does not work well.
-CM002267,effect,negative,false,No difference after two weeks of use.
+CM002267,side_effect,neutral,true,"Safety net: symptom word 'Herzrasen' found. (LLM said: No noticeable difference after two weeks, but the person had heart palpitations afterwards.)"
 CM002268,price_availability,negative,false,"The price of the product has increased, which is not acceptable."
 CM002269,effect,positive,false,The product tastes good and works quickly.
 CM002270,effect,positive,false,"The cream stopped the itch in one day, so it works well."
@@ -2331,7 +2331,7 @@ CM002329,side_effect,negative,true,"The heartburn disappeared quickly, but the w
 CM002330,side_effect,negative,true,The user experienced palpitations after taking the heartburn tablet.
 CM002331,price_availability,positive,false,The writer mentions the product is on sale for 9.95€
 CM002332,effect,negative,false,The user recommends an older product over the current one.
-CM002333,spam,positive,false,The comment is a positive reaction to pharmaceutical advertising.
+CM002333,side_effect,negative,true,"The user experienced a strange metallic taste after using the heartburn tablets, which is a side effect."
 CM002334,effect,positive,false,The person sleeps faster after taking Calmeryn Night.
 CM002335,usage_question,neutral,false,Asks about the correct way to take the product.
 CM002336,price_availability,positive,false,The user is interested in buying the product.
@@ -2431,7 +2431,7 @@ CM002429,effect,positive,false,The person gives 5 stars for sleep improvement an
 CM002430,effect,positive,false,The eczema patches are effective.
 CM002431,effect,positive,false,The product works for the writer's sleep problems.
 CM002432,side_effect,negative,true,"The user felt sick after using the product, which could be a side effect."
-CM002433,side_effect,negative,true,"The skin looks thinner after using the product for 6 weeks, which is a side effect."
+CM002433,side_effect,negative,true,The cream caused a strong burning sensation on the skin.
 CM002434,usage_question,negative,false,Asks if the product is safe for babies.
 CM002435,spam,negative,false,"Promotional message about making money, not related to the products."
 CM002436,usage_question,neutral,false,Asks if the product is suitable for babies.
@@ -2528,7 +2528,7 @@ CM002526,other,neutral,false,The comment is just tagging another user without me
 CM002527,side_effect,negative,true,The eczema cream had no effect on the writer's elbow.
 CM002528,price_availability,negative,false,The comment complains about the price of the product.
 CM002529,side_effect,negative,true,"The heartburn disappeared quickly, but the writer felt it return later."
-CM002530,usage_question,negative,false,"Questions the suitability for babies, suggesting a negative sentiment towards the product."
+CM002530,side_effect,negative,true,The rash got worse after using Dermolyx
 CM002531,usage_question,neutral,false,"The user is asking about the dosage, which is neutral."
 CM002532,spam,negative,false,"Promotional message about making money, not related to a product"
 CM002533,side_effect,positive,true,"The product initially causes strong tingling, but then becomes tolerable."
@@ -2705,7 +2705,7 @@ CM002703,effect,positive,false,"The comment mentions a fast relief from heartbur
 CM002704,side_effect,negative,true,The cream caused small red spots around the mouth in the child.
 CM002705,usage_question,positive,false,Asks about the advertisement and praises the music.
 CM002706,effect,positive,false,Claims the product quickly helps with heartburn.
-CM002707,usage_question,neutral,false,Asks about the suitability of the product for teenagers.
+CM002707,usage_question,neutral,false,Asks if the product is suitable for teenagers.
 CM002708,effect,negative,false,The product is too greasy and does not provide much relief.
 CM002709,usage_question,positive,false,Asks if Dermolyx can be used on the face.
 CM002710,usage_question,positive,false,Asks for recommendation about the product.
@@ -2735,7 +2735,7 @@ CM002733,effect,negative,false,The user prefers the old version of the product.
 CM002734,effect,negative,false,The product is too greasy and does not provide much relief.
 CM002735,effect,positive,false,Claims the product quickly helps with heartburn.
 CM002736,effect,positive,false,"The person can sleep without itching, so the product works."
-CM002737,spam,negative,false,"Promotional message about making money, not related to a product"
+CM002737,side_effect,negative,true,The cream caused redness and swelling after use.
 CM002738,usage_question,positive,false,The comment is a question about the product.
 CM002739,effect,positive,false,The writer praises the cream for its effectiveness in treating dry itchy hands.
 CM002740,effect,positive,false,"The person is now sleeping with Calmeryn, indicating it works well."
@@ -2799,7 +2799,7 @@ CM002797,effect,positive,false,The cream relieved the itching in a day.
 CM002798,side_effect,negative,true,"The user felt sick after using the product, which could be a side effect."
 CM002799,spam,neutral,false,The comment is an advertisement for crypto signals.
 CM002800,price_availability,negative,false,The comment complains about the price of the product.
-CM002801,effect,positive,false,The person slept well after taking the product.
+CM002801,side_effect,negative,true,"The user experienced a dry mouth and dizziness after taking Calmeryn Night, which are side effects."
 CM002802,usage_question,positive,false,Asks if the product can be used on the face.
 CM002803,usage_question,neutral,false,Asks about the duration of use without breaks.
 CM002804,effect,positive,false,The cream works well for dry and itchy hands.
@@ -2954,7 +2954,7 @@ CM002952,side_effect,positive,true,"Heartburn disappeared quickly, which is cons
 CM002953,side_effect,negative,true,"Heartburn returns after 20 minutes, indicating a side effect."
 CM002954,effect,positive,false,"The user recommends the cream for dry, itchy hands."
 CM002955,usage_question,positive,false,"Asks about the advertisement and music, no side effects mentioned."
-CM002956,side_effect,negative,true,"The heartburn relief tablet did not work as expected, causing discomfort."
+CM002956,side_effect,negative,true,The heartburn tablets caused gas pains after taking them.
 CM002957,effect,positive,false,The person slept well after taking the sleep aid.
 CM002958,price_availability,positive,false,The writer is asking for a recommendation and is satisfied with the price and pack size.
 CM002959,other,neutral,false,Empty comment
@@ -3029,3 +3029,437 @@ CM003027,spam,negative,false,"Promoting a money-making trick, not related to the
 CM003028,spam,negative,false,"Promoting a money-making trick, not related to the product."
 CM003029,spam,negative,false,"Promoting a money-making trick, not related to the product."
 CM003030,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003031,usage_question,neutral,false,Asks if the product can be used on the face.
+CM003032,usage_question,neutral,false,Asks about the suitability of Gastrelle for teenagers.
+CM003033,effect,positive,false,The comment is positive about the video but neutral towards the product.
+CM003034,effect,positive,false,The heartburn chewable is effective after spicy food
+CM003035,effect,positive,false,The cream relieved itching in a day.
+CM003036,side_effect,positive,true,The itch returns after the product works for a day.
+CM003037,effect,negative,false,The product is too greasy and does not provide much relief.
+CM003038,effect,positive,false,The product tastes good and works quickly.
+CM003039,effect,positive,false,"The person slept well after taking the product, which they recommend."
+CM003040,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003041,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003042,usage_question,neutral,false,Asks if the product is suitable for babies.
+CM003043,side_effect,negative,true,The heartburn relief did not work for the user.
+CM003044,spam,negative,false,"Promoting a money-making scheme, not related to the product."
+CM003045,effect,positive,false,"The product helps with sleep problems, so the writer recommends it."
+CM003046,effect,positive,false,"The user praises the cream for its effectiveness on dry, itchy hands."
+CM003047,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003048,usage_question,positive,false,Asks if Dermolyx can be used on the face.
+CM003049,usage_question,neutral,false,The user is asking about the product's usage.
+CM003050,effect,positive,false,The product helped the person sleep without itching.
+CM003051,effect,positive,false,The heartburn relief works quickly and effectively.
+CM003052,spam,neutral,false,"The comment is an advertisement for cryptocurrency, not related to the products."
+CM003053,effect,positive,false,"The eczema got better with Dermolyx, so the writer recommends it."
+CM003054,price_availability,positive,false,The person is eager to find the product in their local pharmacy.
+CM003055,usage_question,negative,false,"Questions the suitability for babies, suggesting a negative sentiment towards the product."
+CM003056,side_effect,negative,true,"Failed to induce sleep, causing the user to stay awake at 3 AM."
+CM003057,effect,positive,false,"First quiet night in months, the product works."
+CM003058,price_availability,positive,false,The product is in high demand and sold out in the commenter's city.
+CM003059,side_effect,negative,true,The eczema cream caused redness and swelling on the skin.
+CM003060,effect,positive,false,"The cream works well for dry, itchy hands."
+CM003061,usage_question,neutral,false,Asks if the product is suitable for babies.
+CM003062,other,neutral,false,The comment is a tag to another user and does not mention the product.
+CM003063,usage_question,neutral,false,Asks about the correct usage timing of the product.
+CM003064,usage_question,positive,false,The user is expressing interest in the product they saw advertised.
+CM003065,effect,positive,false,The product helped the user sleep without itching.
+CM003066,side_effect,negative,true,The eczema cream had no effect on the writer's elbow.
+CM003067,effect,positive,false,The comment recommends the product as it worked well for sensitive skin.
+CM003068,side_effect,positive,true,"The person can finally sleep without itching, suggesting the product worked well."
+CM003069,effect,negative,false,The cream did not improve the writer's condition.
+CM003070,usage_question,neutral,false,Asks about the correct usage timing
+CM003071,effect,negative,false,The product is too greasy and does not work well.
+CM003072,effect,positive,false,The person had a good night of sleep after using the product.
+CM003073,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003074,price_availability,positive,false,The user expresses satisfaction with the price despite it being expensive.
+CM003075,usage_question,neutral,false,Asks about the timing of taking the product.
+CM003076,price_availability,neutral,false,Asks where the product can be found in a pharmacy or online.
+CM003077,spam,negative,false,The comment is a generic negative remark about pharmaceutical advertising.
+CM003078,effect,negative,false,The product is too greasy and does not provide much relief.
+CM003079,effect,positive,false,The eczema patches are almost gone after using the cream.
+CM003080,effect,positive,false,The eczema patches are effective in treating the eczema.
+CM003081,price_availability,positive,false,The user likes having the product always available in their bag.
+CM003082,price_availability,negative,false,"The price has increased again, which the user is unhappy about."
+CM003083,effect,positive,false,The comment praises the heartburn relief product.
+CM003084,effect,positive,false,The comment seems to like the video but does not describe any symptoms or side effects.
+CM003085,effect,positive,false,The cream is effective for dry and itchy hands.
+CM003086,usage_question,positive,false,Asks if the product can be taken with alcohol
+CM003087,usage_question,positive,false,"Asks for a recommendation, no specific product issues mentioned."
+CM003088,effect,positive,false,The comment is positive about the video but neutral towards the product.
+CM003089,price_availability,positive,false,The user expresses interest in buying the product by asking for a bigger pack.
+CM003090,price_availability,negative,false,"The price has increased again, which is not acceptable."
+CM003091,spam,negative,false,The comment is a generic negative remark about pharmaceutical advertising.
+CM003092,price_availability,neutral,false,The user is asking where the product can be found.
+CM003093,price_availability,neutral,false,Asks where to buy the product.
+CM003094,usage_question,neutral,false,Asks if Dermolyx can be used on the face.
+CM003095,usage_question,negative,false,Questions the safety of the product for babies.
+CM003096,effect,positive,false,"First quiet night in months, the product works."
+CM003097,effect,positive,false,The person slept well after taking the sleep aid.
+CM003098,spam,neutral,false,The comment is an advertisement for crypto signals.
+CM003099,effect,positive,false,The user reports falling asleep faster since taking the sleep aid.
+CM003100,other,positive,false,The comment is a positive reaction to a video.
+CM003101,effect,positive,false,The user reports falling asleep faster after taking the sleep aid.
+CM003102,effect,positive,false,The eczema patches are effective in treating eczema.
+CM003103,usage_question,neutral,false,Asks if the product is suitable for teenagers.
+CM003104,side_effect,negative,true,"The user felt sick after taking the product, which is considered a side effect."
+CM003105,spam,neutral,false,The comment is an advertisement for crypto signals.
+CM003106,usage_question,positive,false,The eczema patches are effective in treating eczema.
+CM003107,side_effect,positive,true,"The eczema itch was stopped quickly, which the user is thankful for."
+CM003108,effect,positive,false,The person seems to like the product and recommends it.
+CM003109,usage_question,neutral,false,The user is asking about the product's usage.
+CM003110,effect,negative,false,The product is described as too greasy and not very effective.
+CM003111,effect,positive,false,The writer seems to like the video.
+CM003112,usage_question,positive,false,Asks about the correct way to use the moisturizing cream.
+CM003113,effect,positive,false,The product tastes minty and works well.
+CM003114,usage_question,neutral,false,Asks if the product is suitable for teenagers.
+CM003115,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003116,effect,positive,false,The person says they fall asleep faster after taking Calmeryn and they like it.
+CM003117,effect,positive,false,"The eczema patches are almost gone, so the cream works well."
+CM003118,effect,positive,false,The person sleeps faster after taking Calmeryn
+CM003119,usage_question,neutral,false,Asks about the frequency of use of the product.
+CM003120,effect,positive,false,The person is satisfied with the sleep aid.
+CM003121,price_availability,neutral,false,The user is asking where the product can be found.
+CM003122,usage_question,positive,false,Asks about the product's use on the face.
+CM003123,effect,positive,false,"The person can sleep without itching, so the product works well."
+CM003124,usage_question,neutral,false,Asks about the maximum daily dose
+CM003125,effect,positive,false,"The user praises the cream for its effectiveness on dry, itchy hands."
+CM003126,spam,negative,false,"Promotional message, no product-related sentiment expressed."
+CM003127,effect,positive,false,The cream worked well for the writer's dry and itchy hands.
+CM003128,price_availability,positive,false,The user recommends the product based on a good price and effectiveness.
+CM003129,effect,positive,false,The heartburn was relieved quickly.
+CM003130,effect,positive,false,The heartburn treatment did not work for the user.
+CM003131,usage_question,neutral,false,Asks about the duration of use without breaks.
+CM003132,effect,positive,false,The product stopped the itching in a day.
+CM003133,other,neutral,false,The comment is about a celebrity and not related to the product.
+CM003134,effect,positive,false,The heartburn relief is fast and effective.
+CM003135,effect,positive,false,The eczema got better with the use of Dermolyx.
+CM003136,spam,neutral,false,"The comment is an advertisement for cryptocurrency, not related to the products."
+CM003137,usage_question,positive,false,"Asks for a recommendation, no negative sentiment towards the product."
+CM003138,usage_question,positive,false,The comment is asking about the product's use.
+CM003139,effect,positive,false,The writer praises the cream for its effectiveness in treating dry itchy hands.
+CM003140,other,positive,false,"The comment is a thank you for a video, no product-related issues mentioned."
+CM003141,other,neutral,false,The comment is about an actress and does not mention the product.
+CM003142,price_availability,positive,false,The user is looking for a larger pack size and considers it a recommendation.
+CM003143,other,neutral,false,"Tags an actress and mentions the product looks familiar, but does not describe any symptoms or sentiment towards the product."
+CM003144,price_availability,positive,false,The user is interested in buying the product.
+CM003145,spam,negative,false,The comment is a negative ad for pharmaceutical advertising.
+CM003146,effect,positive,false,"The cream relieved the itching in a day, so the writer recommends it."
+CM003147,side_effect,negative,true,The heartburn disappeared quickly but caused a burning sensation afterwards.
+CM003148,side_effect,negative,true,"The heartburn disappeared quickly, but the writer experienced a burning sensation afterwards."
+CM003149,effect,positive,false,"The eczema patches are almost gone, suggesting the cream is effective."
+CM003150,usage_question,neutral,false,Asks about the suitability of the chewable tablets for teenagers.
+CM003151,price_availability,negative,false,Questions about price and pack size
+CM003152,effect,positive,false,The heartburn relief is fast and effective.
+CM003153,spam,negative,false,"Promotional message offering fast cash, which is spam."
+CM003154,side_effect,negative,true,The writer noticed the skin looked thinner after using the product for 6 weeks.
+CM003155,usage_question,neutral,false,"Asks someone to look at something, no clear sentiment towards the product."
+CM003156,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003157,effect,positive,false,The product tastes minty and works quickly.
+CM003158,effect,positive,false,The cream relieved the itching in a day.
+CM003159,effect,positive,false,The cream relieved itching in a day.
+CM003160,side_effect,negative,true,"Failed to induce sleep, leaving the user awake at 3 AM."
+CM003161,usage_question,neutral,false,Asks about the maximum daily dose
+CM003162,usage_question,neutral,false,Asks about how often the product can be used.
+CM003163,effect,positive,false,Writer claims eczema is almost gone with the cream.
+CM003164,spam,negative,false,"Promotional message, no product-related sentiment expressed."
+CM003165,price_availability,positive,false,The product is in short supply and the user is grateful.
+CM003166,usage_question,neutral,false,Asks if Dermolyx can be used on the face.
+CM003167,price_availability,positive,false,The user is looking for a larger pack size and expresses a positive sentiment towards the product.
+CM003168,effect,positive,false,The cream did not have any effect on the writer's elbows.
+CM003169,side_effect,negative,true,"The eczema itch was stopped quickly, but it could be a side effect."
+CM003170,effect,negative,false,The product is too greasy and does not provide much relief.
+CM003171,price_availability,positive,false,The writer mentions the product is on sale for 12.99€ and finds it worth buying.
+CM003172,effect,positive,false,"The user confirms no stomach problems, praising the product."
+CM003173,usage_question,positive,false,Asks for the advertisement and recommends the product with music.
+CM003174,usage_question,neutral,false,Asks about the correct application of the cream.
+CM003175,side_effect,negative,true,"Failed to induce sleep, leaving the user awake."
+CM003176,effect,positive,false,"The user confirms no stomach problems, unlike with other medications."
+CM003177,effect,positive,false,The writer praises the cream for its effectiveness in treating dry and itchy hands.
+CM003178,side_effect,negative,true,"Heartburn returns after 20 minutes, indicating a side effect."
+CM003179,effect,positive,false,The product helped the person sleep without itching.
+CM003180,effect,positive,false,The eczema got better with the use of Dermolyx.
+CM003181,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003182,effect,positive,false,"Likes the advertisement and music, no side effects mentioned."
+CM003183,usage_question,positive,false,The writer likes the music of the ad.
+CM003184,effect,positive,false,The commenter prefers the over-the-counter medicine compared to a newer alternative.
+CM003185,side_effect,negative,true,"Failed to induce sleep, leaving user awake at night."
+CM003186,spam,neutral,false,The comment is an advertisement for crypto signals.
+CM003187,effect,positive,false,The user expresses a positive sentiment towards the product based on a TV advertisement.
+CM003188,spam,neutral,false,The comment is an advertisement for cheap medications without a prescription.
+CM003189,effect,positive,false,The heartburn relief tablet works after eating spicy food.
+CM003190,effect,positive,false,"The cream works well for dry, itchy hands."
+CM003191,side_effect,positive,true,"The itch returns after the product works for a day, indicating a potential side effect."
+CM003192,usage_question,positive,false,Asks for more information about the product's usage.
+CM003193,side_effect,negative,true,"The heartburn aid did not relieve the reflux, which is a side effect."
+CM003194,spam,negative,false,"Promotional message inviting people to make money online, which is spam."
+CM003195,usage_question,negative,false,Asks if the product is suitable for babies.
+CM003196,usage_question,neutral,false,Asks about the duration of use without breaks.
+CM003197,usage_question,neutral,false,Asks about the safety during pregnancy.
+CM003198,effect,positive,false,The person sleeps faster after taking Calmeryn.
+CM003199,usage_question,neutral,false,Asks about the duration of use without a break
+CM003200,spam,neutral,false,The comment is an advertisement for cheap medications without a prescription.
+CM003201,price_availability,negative,false,"The price of the product increased again, which is not acceptable."
+CM003202,side_effect,positive,true,"The person can finally sleep without itching, suggesting the product works."
+CM003203,effect,positive,false,The heartburn relief is fast and effective.
+CM003204,effect,negative,false,Dermolyx did not change anything on the writer's elbow.
+CM003205,price_availability,negative,false,The price increase is mentioned as a negative point.
+CM003206,price_availability,negative,false,Questions about price and availability of the product.
+CM003207,side_effect,positive,true,"The cream stopped itching in one day, which is seen as a positive effect."
+CM003208,side_effect,negative,true,"The itching returns after use, indicating a potential side effect."
+CM003209,usage_question,positive,false,"The comment is asking about usage, no side effects mentioned."
+CM003210,usage_question,neutral,false,The user is asking about where to find the product.
+CM003211,price_availability,positive,false,The user is looking for a larger pack size and considers it a recommendation.
+CM003212,effect,positive,false,The writer seems to like the video.
+CM003213,side_effect,negative,true,"Heartburn returns after 20 minutes, indicating a side effect."
+CM003214,effect,positive,false,"No stomach problems, unlike other medicines."
+CM003215,price_availability,positive,false,"The product is hard to find in the city, but the comment is positive about it being sold out."
+CM003216,side_effect,negative,true,"The cream caused dry, itchy hands."
+CM003217,usage_question,positive,false,Asks if the product can be used on the face.
+CM003218,price_availability,positive,false,The user is happy about the sale price of the product.
+CM003219,usage_question,negative,false,Questions the safety of the product for babies.
+CM003220,usage_question,neutral,false,Asks for someone named @heartburn_hero to check something out.
+CM003221,side_effect,negative,true,The user had a fear of drowsiness but did not experience it.
+CM003222,effect,positive,false,The cream relieved itching in a day.
+CM003223,effect,positive,false,"The person is now sleeping with Calmeryn Night, indicating it works well."
+CM003224,spam,negative,false,The comment is a negative review of a pharmaceutical advertisement.
+CM003225,price_availability,positive,false,The product is in high demand and recommended.
+CM003226,effect,negative,false,"Does not work, writer expresses negative sentiment towards the product."
+CM003227,spam,negative,false,"Promotional message, no product-related sentiment expressed."
+CM003228,price_availability,negative,false,Asks about safety during pregnancy
+CM003229,effect,positive,false,Eczema symptoms are almost gone after using Dermolyx
+CM003230,effect,positive,false,"The person considers the product a lifesaver after spicy food, indicating it works well."
+CM003231,effect,positive,false,The user recommends carrying Gastrelle in their pocket.
+CM003232,usage_question,positive,false,The comment is asking about a movie actress who is selling the product.
+CM003233,effect,positive,false,The eczema patches are almost gone after using the cream.
+CM003234,effect,positive,false,The user recommends the cream for dry itchy hands.
+CM003235,side_effect,negative,true,The heartburn returns after the product's effect wears off.
+CM003236,spam,negative,false,The comment is a generic negative reaction to pharmaceutical advertising.
+CM003237,effect,negative,false,The product is described as too fatty and not very effective.
+CM003238,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
+CM003239,usage_question,neutral,false,Asks about using the product on the face.
+CM003240,effect,positive,false,The product tastes good and works as expected.
+CM003241,usage_question,positive,false,Asks for a recommendation about the product.
+CM003242,effect,positive,false,The user reports falling asleep faster since using the product.
+CM003243,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
+CM003244,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003245,other,positive,false,The user is tagging another user and giving a thumbs up.
+CM003246,effect,positive,false,The heartburn relief works quickly and the person likes it.
+CM003247,other,neutral,false,"The comment is about an actress and recommends her, not about the product."
+CM003248,usage_question,positive,false,"Asks for a recommendation, seems positive about the product."
+CM003249,side_effect,negative,true,The heartburn returns after the product's effect wears off.
+CM003250,side_effect,negative,true,Had a strange metallic taste for hours after taking the heartburn tablets.
+CM003251,effect,positive,false,The user recommends the product and is thankful for it.
+CM003252,price_availability,negative,false,"The price of the product has increased, which is not acceptable to the commenter."
+CM003253,side_effect,negative,true,The heartburn relief tablet did not prevent a strong stomach burn after eating spicy food.
+CM003254,effect,positive,false,Heartburn was relieved quickly with the use of Gastrelle.
+CM003255,effect,positive,false,The user seems to like the video and its content.
+CM003256,price_availability,positive,false,The user is interested in purchasing the product.
+CM003257,effect,positive,false,The eczema got better with the use of Dermolyx.
+CM003258,usage_question,neutral,false,Asks about how often the product can be used.
+CM003259,other,neutral,false,"The comment is a neutral comment about a video, not related to the product."
+CM003260,effect,positive,false,"The product helps after spicy food, which the user considers lifesaving."
+CM003261,other,neutral,false,"The comment does not describe any symptom or side effect, nor does it mention the product in a positive or negative way."
+CM003262,effect,positive,false,The product tastes good and works well.
+CM003263,usage_question,positive,false,"The user mentions carrying Gastrelle in their pocket, implying they like it."
+CM003264,price_availability,negative,false,The comment complains about the price of the product.
+CM003265,price_availability,negative,false,"The price has increased again, which the user is unhappy about."
+CM003266,effect,positive,false,The product stopped the itching in a day.
+CM003267,side_effect,negative,true,The cream did not improve the writer's skin condition.
+CM003268,effect,negative,false,The heartburn aid did not work for the user.
+CM003269,effect,positive,false,The user thinks the product is too greasy and does not work well.
+CM003270,effect,positive,false,The product helped the person sleep without itching.
+CM003271,effect,positive,false,The heartburn chewable tablets work as a lifesaver after spicy food.
+CM003272,usage_question,negative,false,"Asks about the duration of use without breaks, negative sentiment as it implies potential misuse."
+CM003273,effect,positive,false,Heartburn disappeared quickly with Gastrelle
+CM003274,usage_question,negative,false,Asks about the proper use of the product after drinking alcohol
+CM003275,usage_question,positive,false,User recommends keeping Gastrelle in their pocket for future use.
+CM003276,effect,positive,false,"The product tastes minty and works well, according to the comment."
+CM003277,effect,negative,false,The sleep aid did not work and the person stayed awake.
+CM003278,effect,positive,false,The user thinks the product is too greasy and does not work well.
+CM003279,effect,positive,false,The product tastes minty and works well.
+CM003280,usage_question,negative,false,Asks about the safety of using Gastrelle during pregnancy.
+CM003281,effect,positive,false,The person slept well after taking the sleep aid.
+CM003282,effect,positive,false,The user is recommending Calmeryn for sleep.
+CM003283,side_effect,negative,true,The user developed small blisters where the cream was applied.
+CM003284,effect,positive,false,The person slept well after taking the sleep aid tablets.
+CM003285,side_effect,positive,true,Safety net: symptom word 'groggy' found. (LLM said: The user is satisfied as they didn't feel groggy.)
+CM003286,effect,positive,false,The person sleeps faster after taking Calmeryn Night.
+CM003287,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
+CM003288,side_effect,negative,true,The cream did not improve the writer's skin condition.
+CM003289,price_availability,positive,false,The user is evaluating the price and availability of the product.
+CM003290,effect,negative,false,No difference after two weeks of use.
+CM003291,price_availability,negative,false,"The price has increased again, which is not acceptable."
+CM003292,effect,negative,false,The product does not work and is considered a waste of money.
+CM003293,side_effect,negative,true,The user experienced a strange metallic taste after using the heartburn tablets.
+CM003294,effect,positive,false,The product works for sleep problems.
+CM003295,usage_question,neutral,false,Asks about the correct timing to use the cream.
+CM003296,side_effect,negative,true,"The heartburn relief tablet did not work quickly enough, causing discomfort."
+CM003297,usage_question,positive,false,Asks for who made the advertisement and compliments the music.
+CM003298,spam,negative,false,The comment is an ad for a pharmaceutical product and expresses skepticism about it.
+CM003299,usage_question,neutral,false,Asks for a doctor's opinion about the product.
+CM003300,spam,neutral,false,The comment is an advertisement for cheap medications without a prescription.
+CM003301,effect,positive,false,The product is helpful after eating spicy food.
+CM003302,effect,negative,false,The cream did not improve the writer's condition.
+CM003303,effect,positive,false,"The eczema patches are almost gone, suggesting the cream is effective."
+CM003304,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003305,usage_question,neutral,false,Asks about the duration of use without breaks.
+CM003306,other,neutral,false,Empty comment
+CM003307,effect,positive,false,The product stopped the writer's itching in a day.
+CM003308,side_effect,negative,true,The heartburn relief tablet did not prevent the after-effects of spicy food.
+CM003309,effect,negative,false,The commenter prefers the older medicine over the new one.
+CM003310,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003311,usage_question,neutral,false,The user is asking about the correct dosage.
+CM003312,effect,positive,false,The product helped the person sleep through the night.
+CM003313,effect,positive,false,The eczema got better with the use of Dermolyx.
+CM003314,effect,positive,false,The comment is positive about the video.
+CM003315,effect,positive,false,The person slept well after taking the product.
+CM003316,side_effect,negative,true,The cream did not improve the writer's eczema on their elbows.
+CM003317,side_effect,negative,true,"The user felt sick after using the product, which could be a side effect."
+CM003318,side_effect,negative,true,The heartburn relief did not work for the user.
+CM003319,usage_question,neutral,false,"The comment is a question about a movie star, not related to the product."
+CM003320,effect,positive,false,The user likes the product and keeps it in their bag.
+CM003321,usage_question,neutral,false,Asks about the timing of taking the product before sleep.
+CM003322,price_availability,positive,false,Thanks for being available in the city
+CM003323,other,neutral,false,Tags a friend without mentioning the product
+CM003324,side_effect,positive,true,"Safety net: symptom word 'Nebenwirkung' found. (LLM said: No side effects reported, feels good in the morning.)"
+CM003325,side_effect,negative,true,The cream caused intense burning on the skin.
+CM003326,effect,positive,false,The heartburn aid did not work for the user.
+CM003327,price_availability,negative,false,The comment complains about the price increase of the product.
+CM003328,effect,positive,false,The user is happy with the heartburn tablets and keeps them handy.
+CM003329,effect,positive,false,The product works for sleep problems.
+CM003330,effect,positive,false,The user recommends the product by saying they always keep it in their bag.
+CM003331,side_effect,negative,true,"Heartburn returns after 20 minutes, indicating a side effect."
+CM003332,other,neutral,false,User is directing a comment to another user (@berliner_jan)
+CM003333,side_effect,negative,true,The cream caused a strong burning feeling on the skin.
+CM003334,effect,positive,false,The user reports falling asleep faster since taking the tablets.
+CM003335,side_effect,negative,true,"Heartburn disappeared quickly with Gastrelle, but the writer mentions it came back after 5 minutes."
+CM003336,effect,positive,false,The user praises the cream for its effectiveness in treating dry itchy hands.
+CM003337,effect,positive,false,The product stopped the itching in a day.
+CM003338,effect,positive,false,The user likes the product and keeps it in their pocket.
+CM003339,effect,positive,false,The person sleeps faster after taking Calmeryn
+CM003340,usage_question,positive,false,The user is asking for a recommendation or advice about the product.
+CM003341,effect,positive,false,"No adverse reaction reported, the product works well for sensitive skin."
+CM003342,spam,negative,false,The comment is an ad for a pharmaceutical product.
+CM003343,usage_question,negative,false,Asks about the safety of using Gastrelle during pregnancy.
+CM003344,side_effect,positive,true,Safety net: symptom word 'groggy' found. (LLM said: The user is satisfied with the product and does not feel groggy.)
+CM003345,effect,positive,false,The product helps with sleep problems.
+CM003346,other,neutral,false,"The comment does not describe any symptom or side effect, nor does it express a sentiment towards the product."
+CM003347,price_availability,positive,false,The product is in high demand and sold out in the area.
+CM003348,side_effect,negative,true,"Failed to induce sleep, leaving the user awake."
+CM003349,effect,negative,false,The user prefers the old version of the product.
+CM003350,price_availability,positive,false,The product is in high demand and sold out in the commenter's area.
+CM003351,effect,positive,false,No adverse reaction reported for sensitive skin.
+CM003352,effect,negative,false,The product does not work and the user considers it a waste of money.
+CM003353,price_availability,negative,false,Product is sold out in the user's city.
+CM003354,side_effect,negative,true,The itchiness returns after one day of use.
+CM003355,effect,positive,false,"The person says they can sleep without itching, so the product works."
+CM003356,usage_question,neutral,false,Asks about the suitability of the chewable tablets for teenagers.
+CM003357,usage_question,neutral,false,Asks about the correct application of the cream.
+CM003358,price_availability,negative,false,The comment asks about the high price of the product.
+CM003359,usage_question,neutral,false,Asks about the correct timing to use the cream.
+CM003360,usage_question,neutral,false,Asks if Dermolyx can be used on the face.
+CM003361,effect,positive,false,"The cream relieved the itching in a day, so the writer recommends it."
+CM003362,usage_question,neutral,false,Asks about the use during pregnancy
+CM003363,usage_question,positive,false,"Asks about the duration of use without a break, seems positive towards the product."
+CM003364,other,positive,false,"The comment is a positive sentiment towards the video, not the product."
+CM003365,usage_question,positive,false,Asks if the product can be used with alcohol
+CM003366,side_effect,negative,true,"The heartburn returns after 20 minutes, indicating a side effect."
+CM003367,price_availability,positive,false,The user is looking for a larger pack size and is expressing a positive sentiment towards the product.
+CM003368,effect,positive,false,The eczema got better with the use of Dermolyx.
+CM003369,price_availability,negative,false,The price increase is mentioned as a problem.
+CM003370,side_effect,negative,true,The cream caused a strong burning sensation on the skin.
+CM003371,effect,positive,false,"The person can sleep without itching, so the product works well."
+CM003372,side_effect,negative,true,The rash got worse after using the cream.
+CM003373,price_availability,negative,false,"The price has increased again, which is not acceptable."
+CM003374,effect,positive,false,"The product tastes minty and works, according to the comment."
+CM003375,effect,positive,false,"Stopped itching in a day, product works well."
+CM003376,effect,positive,false,"The product helped with sleep, even though the user's grandma was confused the next day."
+CM003377,usage_question,positive,false,The user is satisfied with the product's effectiveness on their eczema.
+CM003378,effect,positive,false,The user finds the product too greasy and not very effective.
+CM003379,price_availability,negative,false,Expresses dissatisfaction with the product's price.
+CM003380,spam,negative,false,"Promotional message about making money, not related to a product"
+CM003381,price_availability,neutral,false,Asks about taking the product during pregnancy
+CM003382,spam,neutral,false,The comment is an advertisement for crypto signals.
+CM003383,price_availability,positive,false,The writer mentions the product is on sale for 12.99€
+CM003384,usage_question,neutral,false,Asking about the suitability of the product for teenagers.
+CM003385,effect,positive,false,The person is satisfied with the sleep aid tablets.
+CM003386,usage_question,neutral,false,The user is asking about the product and its usage.
+CM003387,usage_question,positive,false,Asks if the tablets can be taken with alcohol
+CM003388,effect,positive,false,The person reports sleeping faster after taking the sleep aid.
+CM003389,usage_question,positive,false,"Asks about the advertisement and music, does not mention any side effects or symptoms."
+CM003390,effect,positive,false,"First quiet night in months, the product works."
+CM003391,price_availability,positive,false,The user is looking for a bigger pack and recommends the product.
+CM003392,usage_question,neutral,false,Asks about the duration of use without breaks.
+CM003393,usage_question,positive,false,The eczema patches are effective in treating eczema.
+CM003394,effect,positive,false,The product helped the user sleep without itching.
+CM003395,side_effect,negative,true,The itch returns after the product works for a day.
+CM003396,side_effect,negative,true,Red spots appeared on the daughter's face after using the cream.
+CM003397,price_availability,negative,false,The product is sold out everywhere in the town.
+CM003398,other,neutral,false,Empty comment
+CM003399,effect,positive,false,The writer praises the cream for its effectiveness in treating dry and itchy hands.
+CM003400,spam,negative,false,"Promotional message about making money, not related to the products."
+CM003401,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003402,usage_question,neutral,false,Asks about the correct usage timing of the product.
+CM003403,spam,negative,false,"The comment is an ad for a pharmaceutical product, showing negative sentiment towards the product."
+CM003404,effect,positive,false,The user expresses satisfaction with the product after using it for months.
+CM003405,side_effect,negative,true,The itching comes back after one day of use.
+CM003406,price_availability,positive,false,Asks for a larger pack size and expresses willingness to buy.
+CM003407,side_effect,positive,true,"The eczema itch was stopped quickly, which the user is thankful for."
+CM003408,effect,positive,false,No noticeable difference after two weeks of use.
+CM003409,usage_question,neutral,false,The user is asking about the product's usage.
+CM003410,side_effect,negative,true,"Failed to induce sleep, causing the user to stay awake at 3 AM."
+CM003411,effect,positive,false,The person sleeps faster and better after taking Calmeryn Night.
+CM003412,side_effect,positive,true,The person feels relieved they can sleep without itching.
+CM003413,effect,positive,false,The person slept well after taking the product.
+CM003414,usage_question,neutral,false,Asks if the product is suitable for teenagers.
+CM003415,price_availability,negative,false,Product is hard to find in the city.
+CM003416,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003417,usage_question,positive,false,Asks if the product is the first time used and expresses satisfaction.
+CM003418,price_availability,positive,false,The user expresses interest in buying the product in a larger pack.
+CM003419,effect,positive,false,The user reports falling asleep faster since taking the product.
+CM003420,side_effect,positive,true,"The eczema itch was stopped quickly, which is seen as a positive effect."
+CM003421,side_effect,negative,true,The heartburn relief tablet did not prevent the after-effects of spicy food.
+CM003422,other,neutral,false,The comment is about a celebrity and not about the product.
+CM003423,usage_question,neutral,false,Asks about the correct application of the cream.
+CM003424,price_availability,negative,false,"The price has increased, which is not acceptable."
+CM003425,other,neutral,false,Empty comment
+CM003426,effect,negative,false,The product is described as too fatty and not very effective.
+CM003427,usage_question,neutral,false,Asks about the correct way to use the product.
+CM003428,spam,neutral,false,The comment is an advertisement for cheap medications without a prescription.
+CM003429,side_effect,negative,true,"The heartburn disappeared quickly, but the writer felt uncomfortable afterwards."
+CM003430,usage_question,negative,false,Asks about safety during pregnancy
+CM003431,usage_question,positive,false,"Asks about the advertisement and music, no side effects mentioned."
+CM003432,side_effect,negative,true,The user developed small blisters where the cream was applied.
+CM003433,other,neutral,false,Empty comment
+CM003434,effect,positive,false,"First quiet night in months, the product works."
+CM003435,effect,negative,false,The product is too greasy and does not provide much relief.
+CM003436,usage_question,positive,false,"Asks about the advertisement and music, does not mention any side effects or effects of the product."
+CM003437,effect,positive,false,The product helped the person sleep through the night.
+CM003438,usage_question,neutral,false,Asks about the safety of using Gastrelle during pregnancy.
+CM003439,usage_question,neutral,false,Asks about using the product on the face.
+CM003440,price_availability,positive,false,Asks where to buy the product.
+CM003441,price_availability,negative,false,The product is no longer available in the city where the commenter lives.
+CM003442,usage_question,neutral,false,The user asks where to keep the product for future use.
+CM003443,other,neutral,false,Empty comment
+CM003444,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003445,usage_question,neutral,false,Asks about the actress who is promoting the product
+CM003446,effect,positive,false,The user praises the cream for its effectiveness on dry and itchy hands.
+CM003447,effect,negative,false,The product is described as too greasy and not very effective.
+CM003448,usage_question,positive,false,Asks if the product is the first one to use
+CM003449,usage_question,positive,false,Asks for a recommendation about the product.
+CM003450,effect,positive,false,The heartburn aid did not work for the user.
+CM003451,spam,neutral,false,The comment is an advertisement for crypto signals.
+CM003452,usage_question,neutral,false,Asks about the product's availability in TV
+CM003453,usage_question,positive,false,Asks if it's the first time using the product.
+CM003454,effect,positive,false,The cream is effective for dry and itchy hands.
+CM003455,spam,negative,false,"The comment is an ad for a giveaway, not a review of a product."
+CM003456,spam,negative,false,"Promoting a money-making trick, not related to the products."
+CM003457,side_effect,positive,true,"The person can sleep without itching, suggesting the product works."
+CM003458,usage_question,neutral,false,Asks about the duration of use without breaks.
+CM003459,spam,negative,false,"Promotional message, no product-related sentiment expressed."
+CM003460,spam,negative,false,The comment is a generic positive reaction to pharmaceutical advertising.
+CM003461,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003462,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003463,spam,negative,false,"Promoting a money-making trick, not related to the product."
+CM003464,spam,negative,false,"Promoting a money-making trick, not related to the product."

@@ -56,6 +56,16 @@ API) but default to 1. The real time savings came from asking the LLM **once per
 unique text** (cache) — 3,030 comments became ~2,100 calls — and from Ollama
 reusing the cached system prompt between requests.
 
+### 4. The LLM missed a real side effect – the safety net caught it
+**What happened:** `"Ich hatte danach Herzrasen #empfehlung"` ("I had a racing
+heart afterwards") was labelled by the LLM as *not* a side effect, with the
+reason "The person recommends the product after experiencing heart
+palpitations" – it noticed the symptom but let the hashtag win.
+**How I noticed:** listing all comments where the keyword safety net overrode
+the LLM (`source = 'llm+safety_net'`, 21 comments) and reading them.
+**Why it matters:** this is exactly why the LLM is not trusted alone for the
+side-effect rule. Without layer 2 this would have been a missed side effect.
+
 ### Smaller things I caught
 * **Keyword false match:** the safety-net word `rot und` (rot = red) would also
   match "B**rot und** Butter". Fixed with a word boundary (`\brot`), found while

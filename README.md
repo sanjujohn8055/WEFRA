@@ -201,8 +201,25 @@ Why this design:
 * If a missing post arrives in a later delivery, its orphan comments are
   linked to it automatically (`relink_orphans`).
 
-Result on the real data: see the "Pipeline runs" table at the bottom of the
-report. Delivery 2 has 514 rows, but only the new and edited comments are labelled.
+Result on the real data (the "Pipeline runs" table at the bottom of the report):
+
+| Run | Comment rows | New | Changed | LLM calls |
+|---|---|---|---|---|
+| delivery_1 | 3,105 (3,030 unique ids) | 3,030 | 0 | 2,139 unique texts |
+| delivery_2 | 514 (503 unique ids) | 434 | 30 | 257 |
+| delivery_2 again | 514 | 0 | 0 | **0** |
+| delivery_1 again | 3,105 | 0 | 0 | **0** |
+
+Delivery 2's 69 known comments: 30 were really edited (15 of them added a side
+effect, e.g. *"— NACHTRAG: Stundenlang komischer Metallgeschmack"*; all 15 are
+flagged), the other 39 were identical or only differed by spaces, so the LLM
+was not called for them.
+
+Note: the first delivery_1 run was interrupted twice (the cloud machine
+restarted / a time limit) and simply resumed with the same command, because
+finished LLM answers are saved every 25 texts. That is why the run history in
+the report shows delivery_1 with 0 new comments and 689 LLM calls: the earlier,
+interrupted runs had already inserted the comments and made the other calls.
 
 ---
 
@@ -307,7 +324,20 @@ protection instead of trusting it blindly:
 Ollama's *structured outputs* (a JSON schema with the allowed topic and
 sentiment values) make sure the answer is always valid JSON with allowed values.
 
-Accuracy: see `output/evaluation.md`.
+### Results
+
+* 3,464 comments labelled: 491 flagged for human review (Calmeryn 89, Gastrelle
+  194, Dermolyx 201, unknown post 7), 347 spam.
+* The safety net caught **21** comments the LLM said were fine. One was a real
+  miss: *"Ich hatte danach Herzrasen"* (racing heart) – the LLM read it as a
+  recommendation. The others are negations like *"null Nebenwirkungen"*:
+  false alarms, which the rule allows.
+* Against the team's 20 labelled comments (`output/evaluation.md`):
+  side_effect_flag 19/20, sentiment 19/20, topic 16/20, **0 missed side effects**.
+  The one flag error is a false alarm ("hat an meinen Ellbogen nichts verändert").
+* Weak spot: the small model often flags the product's own purpose
+  ("Sodbrennen weg", "still awake at 3am"). In the review list these show as
+  priority **check** (352) vs. **high** (139, a symptom word was found too).
 
 ---
 
