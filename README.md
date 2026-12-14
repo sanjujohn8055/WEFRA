@@ -31,11 +31,14 @@ ollama pull qwen2.5:3b
 python -m venv C:\Users\<you>\venvs\wefra-case
 C:\Users\<you>\venvs\wefra-case\Scripts\activate
 
-# 3. run the pipeline, from the project folder
+# 3. (optional, saves hours) load my saved LLM answers, so only unseen texts go to the model
+python scripts/llm_cache.py import data/llm_cache_qwen2.5-3b.json
+
+# 4. run the pipeline, from the project folder
 python main.py data/delivery_1
 python main.py data/delivery_2
 
-# 4. open the report
+# 5. open the report
 start output\report.html
 ```
 
@@ -45,7 +48,7 @@ Other useful commands:
 
 | Command | What it does |
 |---|---|
-| `python main.py data/delivery_1 --skip-llm` | load, clean, enrich only (test without a model) |
+| `python main.py data/delivery_1 --skip-llm` | no LLM calls: labels come from saved answers only, the rest get the safe fallback (flagged) and go to the LLM next run |
 | `python evaluate.py` | bonus A: compare with `labelled_sample.csv` |
 | `python watch.py` | bonus B: process new `data/delivery_*` folders automatically |
 | `python watch.py --once` | the same, one check – for Windows Task Scheduler |
