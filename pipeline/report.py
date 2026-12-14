@@ -22,6 +22,53 @@ def _rows(con, sql, params=()):
     return [dict(r) for r in con.execute(sql, params)]
 
 
+# One fixed color per topic (the same topic always has the same color).
+TOPIC_COLORS = {"effect": "#257de0", "side_effect": "#f47230", "price_availability": "#00b894",
+                "usage_question": "#f2a600", "other": "#bdbdbd", "spam": "#6a4ce2"}
+
+
+def _stacked_bar(parts, total):
+    """One horizontal 100% bar. parts = [(label, value, color), ...].
+    Hovering a segment shows its label, count and share."""
+    return '<div class="bar">' + "".join(
+        f'<span class="seg" style="width:{100 * v / total:.2f}%;background:{c}" '
+        f'title="{escape(label)}: {v} of {total} ({100 * v / total:.0f}%)"></span>'
+        for label, v, c in parts if v) + "</div>"
+
+
+def _legend(items):
+    return '<div class="legend">' + "".join(
+        f'<span class="key"><i style="background:{c}"></i>{escape(label)}</span>' for label, c in items) + "</div>"
+
+
+def _monthly_section(con):
+    """Column chart: comments per month, the side-effect part highlighted."""
+    data = _rows(con, """
+        SELECT substr(c.created_at, 1, 7) AS month, COUNT(*) AS total,
+               SUM(k.side_effect_flag) AS flagged
+        FROM comments c JOIN classifications k ON k.comment_id = c.comment_id
+        WHERE c.created_at IS NOT NULL GROUP BY month ORDER BY month""")
+    top = max(r["total"] for r in data)
+    cols = "".join(
+        f'<div class="col" title="{r["month"]}: {r["total"]} comments, {r["flagged"]} possible side effects">'
+        f'<div class="colbar" style="height:{100 * r["total"] / top:.1f}%">'
+        f'<span style="flex:{r["total"] - r["flagged"]};background:#84b9f3"></span>'
+        f'<span style="flex:{r["flagged"]};background:#f47230"></span></div>'
+        f'<small>{datetime.strptime(r["month"], "%Y-%m"):%b %y}</small></div>'
+        for r in data)
+    trs = "".join(f'<tr><td>{r["month"]}</td><td>{r["total"]}</td><td>{r["flagged"]}</td>'
+                  f'<td>{100 * r["flagged"] / r["total"]:.0f}%</td></tr>' for r in data)
+    busiest = max(data, key=lambda r: r["total"])
+    return f"""
+    <h2>Comments over time</h2>
+    <p class="note">Comments per month (by the date the comment was written). Orange = possible side effect.
+    Busiest month: <b>{datetime.strptime(busiest["month"], "%Y-%m"):%B %Y}</b> with {busiest["total"]} comments.</p>
+    {_legend([("other comments", "#84b9f3"), ("possible side effect", "#f47230")])}
+    <div class="cols">{cols}</div>
+    <details><summary>Show as table</summary><table><tr><th>Month</th><th>Comments</th>
+    <th>Possible side effects</th><th>Share</th></tr>{trs}</table></details>"""
+
+
 def _sentiment_section(con):
     data = _rows(con, """
         SELECT p.product_name, ca.campaign_id, ca.campaign_name,
@@ -75,6 +122,13 @@ def _side_effect_section(con):
     orphan_flagged = con.execute("""
         SELECT COUNT(*) FROM comments c JOIN classifications k ON k.comment_id = c.comment_id
         WHERE c.post_id IS NULL AND k.side_effect_flag = 1""").fetchone()[0]
+    top_share = max(100 * p["flagged"] / p["comments"] for p in products if p["comments"])
+    rate_bars = "".join(
+        f'<div class="barrow"><div class="lbl">{escape(p["product_name"])}</div>'
+        f'<div class="bar"><span class="seg solo" style="width:{100 * (100 * p["flagged"] / p["comments"]) / top_share:.1f}%;'
+        f'background:#f47230" title="{p["flagged"]} of {p["comments"]} comments"></span></div>'
+        f'<div class="n wide">{100 * p["flagged"] / p["comments"]:.1f}% ({p["flagged"]})</div></div>'
+        for p in products if p["comments"])
     cards = []
     for p in products:
         reactions = _rows(con, "SELECT rank, reaction, report_count FROM openfda_reactions "
@@ -97,6 +151,8 @@ def _side_effect_section(con):
     and below it the reactions most often reported to the US FDA for the same active ingredient
     (number of reports). Plus <b>{orphan_flagged}</b> flagged comments whose post is unknown,
     so their product cannot be determined (they are in the review list).</p>
+    <h3 class="sub">Share of comments flagged as a possible side effect (longest bar = highest share)</h3>
+    {rate_bars}
     <div class="cards">{''.join(cards)}</div>"""
 
 
@@ -119,6 +175,11 @@ def _review_section(con):
         r["priority"] = "high" if safety_net_hit(r["comment_text"]) else "check"
     rows.sort(key=lambda r: (r["post_id"] is not None, r["priority"] != "high"))
     high = sum(r["priority"] == "high" for r in rows)
+    net = sum(r["source"] == "llm+safety_net" for r in rows)
+    prio_bar = (_legend([("high: symptom word found", "#ec4647"), ("check: only the LLM flagged it", "#bdbdbd")])
+                + '<div class="barrow"><div class="lbl">Review priority</div>'
+                + _stacked_bar([("high", high, "#ec4647"), ("check", len(rows) - high, "#bdbdbd")], len(rows))
+                + f'<div class="n">{len(rows)}</div></div>')
     body = []
     for r in rows:
         if r["post_id"]:
@@ -140,6 +201,8 @@ def _review_section(con):
     we flag it anyway. Comments on unknown posts are listed first, then by priority:
     <b>high</b> ({high}) = a symptom word was also found in the text; <b>check</b> ({len(rows) - high}) = only the
     LLM flagged it, these are often false alarms (e.g. the heartburn the product treats), but a human should decide.</p>
+    {prio_bar}
+    <p class="note">{net} of the flagged comments were added by the keyword safety net after the LLM said no.</p>
     <input id="q" placeholder="Filter (e.g. Dermolyx, schwindel, PO9...)" oninput="filterRows()">
     <table id="review"><tr><th>Priority</th><th>Comment</th><th>Text</th><th>Why flagged</th><th>Post</th>
     <th>Campaign</th><th>Product</th></tr>{''.join(body)}</table>"""
@@ -165,13 +228,23 @@ def _overview(con):
         LEFT JOIN campaigns ca ON ca.campaign_id = po.campaign_id
         LEFT JOIN products p ON p.product_id = ca.product_id
         GROUP BY 1 ORDER BY p.product_id IS NULL, p.product_id""")
+    keys = [("effect", "effect"), ("side effect", "side_effect"), ("price / availability", "price"),
+            ("usage question", "usage"), ("other", "other"), ("spam", "spam")]
+    colors = list(TOPIC_COLORS.values())
+    bars = "".join(
+        f'<div class="barrow"><div class="lbl">{escape(t["product"])}</div>'
+        + _stacked_bar([(label, t[k], colors[i]) for i, (label, k) in enumerate(keys)], t["total"])
+        + f'<div class="n">{t["total"]}</div></div>' for t in topics)
     trs = "".join(f'<tr><td>{escape(t["product"])}</td><td>{t["effect"]}</td><td>{t["side_effect"]}</td>'
                   f'<td>{t["price"]}</td><td>{t["usage"]}</td><td>{t["other"]}</td><td>{t["spam"]}</td>'
                   f'<td>{t["total"]}</td></tr>' for t in topics)
     return f"""<div class="tiles">{tiles}</div>
     <h2>What people talk about (topics per product)</h2>
-    <table><tr><th>Product</th><th>Effect</th><th>Side effect</th><th>Price / availability</th>
-    <th>Usage question</th><th>Other</th><th>Spam</th><th>Total</th></tr>{trs}</table>"""
+    <p class="note">Share of each topic in the comments about a product. Hover a segment for the numbers.</p>
+    {_legend([(label, colors[i]) for i, (label, _) in enumerate(keys)])}
+    {bars}
+    <details><summary>Show as table</summary><table><tr><th>Product</th><th>Effect</th><th>Side effect</th><th>Price / availability</th>
+    <th>Usage question</th><th>Other</th><th>Spam</th><th>Total</th></tr>{trs}</table></details>"""
 
 
 def _quality_section(con):
@@ -224,7 +297,7 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-alig
 .card h3{margin:0} .card h4{margin:14px 0 4px;font-size:14px}
 .big{font-size:32px;font-weight:600}
 .fda{margin:0;padding-left:22px;font-size:14px} .fda .muted{float:right}
-.legend{display:flex;gap:16px;margin:8px 0;font-size:14px} .key i{display:inline-block;width:12px;height:12px;
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0;font-size:14px} .key i{display:inline-block;width:12px;height:12px;
      border-radius:3px;margin-right:6px;vertical-align:-1px}
 .barrow{display:flex;align-items:center;gap:10px;margin:6px 0}
 .lbl{width:230px;font-size:14px} .n{width:40px;font-size:13px;color:#666}
@@ -236,7 +309,18 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-alig
 .prio.high{background:#fde8e8;color:#b3261e;font-weight:600}
 #q{width:100%;padding:8px;font-size:14px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
 details{margin-top:8px}
-@media(max-width:700px){body{padding:14px}.barrow{flex-wrap:wrap;gap:4px 10px}.lbl{width:100%}
+.sub{font-size:15px;margin:18px 0 4px}
+.key{white-space:nowrap}
+.cards{margin-top:16px}
+.n.wide{width:90px}
+.seg.solo{border-radius:4px}
+.cols{display:flex;align-items:flex-end;gap:4px;height:220px;margin:10px 0 28px;border-bottom:1px solid #ccc}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.colbar{width:100%;max-width:46px;display:flex;flex-direction:column-reverse;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}
+.colbar span{display:block;min-height:0}
+.col small{position:absolute;bottom:-22px;font-size:11px;white-space:nowrap}
+.col:hover .colbar{opacity:.8}
+@media(max-width:700px){.col small{font-size:9px;transform:rotate(-45deg)}.cols{margin-bottom:40px}body{padding:14px}.barrow{flex-wrap:wrap;gap:4px 10px}.lbl{width:100%}
   table{display:block;overflow-x:auto;font-size:13px}th,td{padding:5px}}
 """
 
@@ -262,6 +346,7 @@ def build_report(con, path=REPORT_PATH):
 <p class="muted">Halvoria Pharma (fictional) · Calmeryn Night, Gastrelle, Dermolyx ·
 deliveries processed: {escape(deliveries)} · generated {datetime.now():%Y-%m-%d %H:%M}</p>
 {_overview(con)}
+{_monthly_section(con)}
 {_sentiment_section(con)}
 {_side_effect_section(con)}
 {_review_section(con)}
