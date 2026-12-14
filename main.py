@@ -43,6 +43,14 @@ def run(folder, skip_llm=False):
     print(f"  new comments {len(new_ids)}, changed comments {len(changed_ids)}, "
           f"orphans re-linked {relinked}")
 
+    # Log the run now; llm_calls stays empty until the LLM step finishes, so an
+    # interrupted run is visible in the history.
+    run_id = con.execute(
+        "INSERT INTO pipeline_runs (delivery, started_at, comments_in, new_comments, "
+        "changed_comments) VALUES (?, ?, ?, ?, ?)",
+        (delivery, started, n_rows, len(new_ids), len(changed_ids))).lastrowid
+    con.commit()
+
     print("[2/4] Enriching with openFDA")
     openfda.enrich(con)
     con.commit()
@@ -56,10 +64,7 @@ def run(folder, skip_llm=False):
         llm_calls = classify.classify_comments(con, todo)
         print(f"  LLM calls: {llm_calls} (the rest came from the cache or were empty)")
 
-    con.execute(
-        "INSERT INTO pipeline_runs (delivery, started_at, comments_in, new_comments, "
-        "changed_comments, llm_calls) VALUES (?, ?, ?, ?, ?, ?)",
-        (delivery, started, n_rows, len(new_ids), len(changed_ids), llm_calls))
+    con.execute("UPDATE pipeline_runs SET llm_calls = ? WHERE id = ?", (llm_calls, run_id))
     con.commit()
 
     print("[4/4] Exporting results")

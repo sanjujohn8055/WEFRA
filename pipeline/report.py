@@ -187,7 +187,7 @@ def _quality_section(con):
     trs = "".join(f'<tr><td>{i["table_name"]}</td><td>{escape(i["issue"])}</td><td>{escape(i["action"])}</td>'
                   f'<td>{i["n"]}</td><td>{i["deliveries"]}</td></tr>' for i in issues)
     rrs = "".join(f'<tr><td>{r["started_at"]}</td><td>{r["delivery"]}</td><td>{r["comments_in"]}</td>'
-                  f'<td>{r["new_comments"]}</td><td>{r["changed_comments"]}</td><td>{r["llm_calls"]}</td></tr>'
+                  f'<td>{r["new_comments"]}</td><td>{r["changed_comments"]}</td><td>{r["llm_calls"] if r["llm_calls"] is not None else "interrupted"}</td></tr>'
                   for r in runs)
     return f"""
     <h2>4. Data quality: what we found and fixed</h2>
