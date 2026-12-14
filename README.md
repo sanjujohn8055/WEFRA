@@ -72,6 +72,23 @@ with the new model, while re-running with the same model costs nothing.
 
 ---
 
+### What the report shows
+
+`output/report.html` is one self-contained HTML file (plain HTML/CSS bars, no chart library):
+
+1. Pipeline diagram with live numbers, and summary tiles
+2. Topics per product (stacked bars) and comments per month (side effects highlighted)
+3. Sentiment per campaign
+4. Side effects per product: what people mention vs. openFDA's top 10 for the ingredient
+5. "Needs human review" list with priority and a filter box
+6. Data-quality fixes (one bar per problem)
+7. Delivery 1 vs. delivery 2: duplicates removed, new, edited, unchanged; 0 duplicates in the database
+8. Checking the AI: confusion matrices against the team's 20 labelled comments
+
+Every chart shows its numbers on hover and has a "Show as table" option.
+
+---
+
 ## 2. Project structure
 
 ```

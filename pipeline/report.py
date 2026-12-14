@@ -8,7 +8,10 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
+import csv
+
 from .classify import safety_net_hit
+from .symptoms import symptoms_in
 
 REPORT_PATH = Path("output") / "report.html"
 
@@ -39,6 +42,85 @@ def _stacked_bar(parts, total):
 def _legend(items):
     return '<div class="legend">' + "".join(
         f'<span class="key"><i style="background:{c}"></i>{escape(label)}</span>' for label, c in items) + "</div>"
+
+
+def _pipeline_diagram(con):
+    """The whole pipeline as boxes and arrows, with live numbers from the database."""
+    one = lambda sql: con.execute(sql).fetchone()[0]
+    steps = [
+        ("CSV exports", f"{one('SELECT COUNT(DISTINCT delivery) FROM pipeline_runs')} delivery folders"),
+        ("Load + clean", f"{one('SELECT COUNT(*) FROM data_issues')} problems fixed"),
+        ("SQLite database", f"{one('SELECT COUNT(*) FROM comments'):,} comments, 7 tables"),
+        ("openFDA API", f"{one('SELECT COUNT(*) FROM openfda_reactions')} reactions for 3 ingredients"),
+        ("Local LLM", f"{one('SELECT COUNT(*) FROM llm_cache'):,} unique texts labelled"),
+        ("This report", f"{one('SELECT SUM(side_effect_flag) FROM classifications')} comments to review"),
+    ]
+    boxes = '<span class="arrow">→</span>'.join(
+        f'<div class="step"><b>{name}</b><small>{escape(detail)}</small></div>' for name, detail in steps)
+    return f"""<div class="flow">{boxes}</div>
+    <p class="note">How it works: <code>python main.py data/delivery_X</code> runs all steps for one folder.
+    New and edited comments go to the LLM; everything else is reused.</p>"""
+
+
+def _matrix(pairs, labels, title):
+    """Confusion matrix as an HTML table. pairs = [(team_label, pipeline_label), ...].
+    Rows = what the team said, columns = what our pipeline said. The diagonal is agreement."""
+    count = {}
+    for team, ours in pairs:
+        count[(team, ours)] = count.get((team, ours), 0) + 1
+    top = max(count.values())
+    head = "".join(f"<th>{escape(l)}</th>" for l in labels)
+    body = ""
+    for t in labels:
+        cells = ""
+        for o in labels:
+            n = count.get((t, o), 0)
+            color = "37,125,224" if t == o else "236,70,71"   # blue = agree, red = disagree
+            style = f'background:rgba({color},{0.15 + 0.6 * n / top:.2f})' if n else ""
+            cells += f'<td class="mc" style="{style}">{n or ""}</td>'
+        body += f"<tr><th>{escape(t)}</th>{cells}</tr>"
+    return (f'<div class="matrix"><h3 class="sub">{title}</h3><table><tr><th class="corner">team ↓ / pipeline →</th>'
+            f'{head}</tr>{body}</table></div>')
+
+
+def _accuracy_section(con, sample_path=Path("labelled_sample.csv")):
+    """Bonus A in the report: our labels vs. the team's 20 hand-labelled comments."""
+    if not sample_path.exists():
+        return ""
+    with open(sample_path, newline="", encoding="utf-8-sig") as f:
+        gold = list(csv.DictReader(f))
+    pairs = []
+    for g in gold:
+        r = con.execute("SELECT topic, sentiment, side_effect_flag FROM classifications WHERE comment_id = ?",
+                        (g["comment_id"],)).fetchone()
+        if r:
+            pairs.append((g, {"topic": r["topic"], "sentiment": r["sentiment"],
+                              "side_effect_flag": "true" if r["side_effect_flag"] else "false"}))
+    if not pairs:
+        return ""
+    agree = {f: sum(g[f] == o[f] for g, o in pairs) for f in ("side_effect_flag", "sentiment", "topic")}
+    missed = sum(g["side_effect_flag"] == "true" and o["side_effect_flag"] == "false" for g, o in pairs)
+    n = len(pairs)
+    tiles = "".join(f'<div class="tile"><div class="big">{agree[f]}/{n}</div>{f.replace("_", " ")} agree</div>'
+                    for f in agree)
+    tiles += f'<div class="tile"><div class="big">{missed}</div>missed side effects</div>'
+    topics = ["effect", "side_effect", "price_availability", "usage_question", "other", "spam"]
+    return f"""
+    <h2>6. Checking the AI against the team's labels</h2>
+    <p class="note">The team hand-labelled {n} comments (labelled_sample.csv). Blue cells on the diagonal =
+    the pipeline agrees with the team; red cells = it disagrees. The most important number is the last tile.</p>
+    <div class="tiles">{tiles}</div>
+    <div class="matrices">
+      {_matrix([(g["side_effect_flag"], o["side_effect_flag"]) for g, o in pairs], ["true", "false"], "Side-effect flag")}
+      {_matrix([(g["sentiment"], o["sentiment"]) for g, o in pairs], ["positive", "neutral", "negative"], "Sentiment")}
+    </div>
+    {_matrix([(g["topic"], o["topic"]) for g, o in pairs], topics, "Topic")}
+    <p class="note">Where it goes wrong: questions about the ad or music are read as usage questions,
+    "nice video" as a product effect, and one "did nothing on my elbows" as a side effect
+    (a false alarm, which the side-effect rule allows). Details: output/evaluation.md.</p>"""
+
+
+FDA_TAG = ' <b class="fdatag" title="also in the openFDA top 10">FDA</b>'
 
 
 def _monthly_section(con):
@@ -133,8 +215,30 @@ def _side_effect_section(con):
     for p in products:
         reactions = _rows(con, "SELECT rank, reaction, report_count FROM openfda_reactions "
                                "WHERE ingredient_name = ? ORDER BY rank", (p["ingredient_name"],))
-        fda = "".join(f'<li>{escape(r["reaction"])} <span class="muted">{r["report_count"]:,}</span></li>'
-                      for r in reactions) or "<li class='muted'>openFDA not reached yet</li>"
+        fda_names = {r["reaction"].lower() for r in reactions}
+        # Symptoms people mention in this product's flagged comments
+        mentioned = {}
+        for (text,) in con.execute("""
+                SELECT c.comment_text FROM comments c
+                JOIN classifications k ON k.comment_id = c.comment_id
+                JOIN posts po ON po.post_id = c.post_id
+                JOIN campaigns ca ON ca.campaign_id = po.campaign_id
+                WHERE ca.product_id = ? AND k.side_effect_flag = 1""", (p["product_id"],)):
+            for name in symptoms_in(text):
+                mentioned[name] = mentioned.get(name, 0) + 1
+        top_sym = sorted(mentioned.items(), key=lambda kv: -kv[1])[:8]
+        most = top_sym[0][1] if top_sym else 1
+        sym_bars = "".join(
+            f'<div class="mini"><span class="ml">{escape(name)}'
+            f'{FDA_TAG if name.split(" ")[0].lower() in fda_names else ""}'
+            f'</span><span class="mb"><i style="width:{100 * n / most:.0f}%;background:#f47230"></i></span>'
+            f'<span class="mn">{n}</span></div>' for name, n in top_sym) or "<p class='muted'>none</p>"
+        top_fda = reactions[0]["report_count"] if reactions else 1
+        fda = "".join(
+            f'<div class="mini"><span class="ml">{escape(r["reaction"])}</span>'
+            f'<span class="mb"><i style="width:{100 * r["report_count"] / top_fda:.0f}%;background:#257de0"></i></span>'
+            f'<span class="mn">{r["report_count"]:,}</span></div>'
+            for r in reactions) or "<p class='muted'>openFDA not reached yet</p>"
         share = 100 * p["flagged"] / p["comments"] if p["comments"] else 0
         cards.append(f"""
         <div class="card">
@@ -142,14 +246,18 @@ def _side_effect_section(con):
           <div class="muted">{escape(p['active_ingredient'])}</div>
           <div class="big">{p['flagged']}</div>
           <div>side-effect comments <span class="muted">({share:.1f}% of {p['comments']} comments)</span></div>
-          <h4>openFDA: most reported reactions for <i>{escape(p['ingredient_name'])}</i></h4>
-          <ol class="fda">{fda}</ol>
+          <div class="twocol">
+            <div><h4>What people mention (comments)</h4>{sym_bars}</div>
+            <div><h4>openFDA top 10 for <i>{escape(p['ingredient_name'])}</i> (reports)</h4>{fda}</div>
+          </div>
         </div>""")
     return f"""
     <h2>2. Side-effect comments per product vs. openFDA</h2>
     <p class="note">In each card: how many comments the pipeline flagged as a possible side effect,
     and below it the reactions most often reported to the US FDA for the same active ingredient
-    (number of reports). Plus <b>{orphan_flagged}</b> flagged comments whose post is unknown,
+    (number of reports). Orange bars: the symptoms people mention in this product's flagged comments
+    (grouped by keywords, a comment can name several); a <b class="fdatag">FDA</b> tag means the same
+    symptom is also in openFDA's top 10. Plus <b>{orphan_flagged}</b> flagged comments whose post is unknown,
     so their product cannot be determined (they are in the review list).</p>
     <h3 class="sub">Share of comments flagged as a possible side effect (longest bar = highest share)</h3>
     {rate_bars}
@@ -254,6 +362,8 @@ def _quality_section(con):
                     WHEN issue LIKE 'empty text%' THEN 'empty text (blank, NULL, n/a)'
                     WHEN issue LIKE 'platform written as%' THEN 'platform name written differently (FB, IG, Insta, tiktok, YT, ...)'
                     WHEN issue LIKE 'impressions % uses thousands dot' THEN 'impressions use a thousands dot (e.g. 86.073)'
+                    WHEN issue = 'older version of an already edited comment'
+                         THEN 'older version of an already edited comment (re-running delivery_1 after delivery_2)'
                     ELSE issue END AS issue,
                CASE WHEN issue LIKE 'platform written as%' THEN 'mapped to Facebook / Instagram / TikTok / YouTube'
                     ELSE MIN(action) END AS action, COUNT(*) AS n, GROUP_CONCAT(DISTINCT delivery) AS deliveries
@@ -267,6 +377,31 @@ def _quality_section(con):
         FROM (SELECT DISTINCT delivery FROM pipeline_runs) d ORDER BY d.delivery""")
     drs = "".join(f'<tr><td>{d["delivery"]}</td><td>{d["first_seen"]}</td><td>{d["edited"]}</td></tr>'
                   for d in per_delivery)
+    # Delivery comparison: what happened to every comment row of each file
+    first_rows = {r["delivery"]: r["comments_in"] for r in reversed(runs)}  # first run per delivery
+    parts_colors = [("duplicate rows in the file (removed)", "#bdbdbd"), ("new comments", "#257de0"),
+                    ("edited comments (updated + labelled again)", "#f47230"),
+                    ("already known, unchanged (skipped)", "#84b9f3")]
+    comp = ""
+    for d in per_delivery:
+        dups = con.execute("""SELECT COUNT(*) FROM data_issues WHERE delivery = ? AND table_name = 'comments'
+                              AND issue IN ('exact duplicate row', 'same id twice with different content')""",
+                           (d["delivery"],)).fetchone()[0]
+        rows_in = first_rows.get(d["delivery"], 0)
+        unchanged = max(rows_in - dups - d["first_seen"] - d["edited"], 0)
+        values = [dups, d["first_seen"], d["edited"], unchanged]
+        comp += (f'<div class="barrow"><div class="lbl">{d["delivery"]}<small>{rows_in:,} rows in comments.csv</small></div>'
+                 + _stacked_bar([(l, v, c) for (l, c), v in zip(parts_colors, values)], rows_in) + '</div>'
+                 + f'<p class="note small">{d["delivery"]}: {values[0]} duplicate rows · {values[1]:,} new · '
+                 f'{values[2]} edited · {values[3]} unchanged</p>')
+    db_dups = con.execute("SELECT COUNT(*) - COUNT(DISTINCT comment_id) FROM comments").fetchone()[0]
+    # Cleaning summary: one bar per kind of problem
+    top_issue = max((i["n"] for i in issues), default=1)
+    issue_bars = "".join(
+        f'<div class="barrow"><div class="lbl wide">{escape(i["issue"])}<small>{i["table_name"]}</small></div>'
+        f'<div class="bar"><span class="seg solo" style="width:{100 * i["n"] / top_issue:.1f}%;background:#00b894" '
+        f'title="{escape(i["action"])}"></span></div><div class="n">{i["n"]}</div></div>'
+        for i in sorted(issues, key=lambda i: -i["n"]))
     trs = "".join(f'<tr><td>{i["table_name"]}</td><td>{escape(i["issue"])}</td><td>{escape(i["action"])}</td>'
                   f'<td>{i["n"]}</td><td>{i["deliveries"]}</td></tr>' for i in issues)
     rrs = "".join(f'<tr><td>{r["started_at"].replace("T", " ")}</td><td>{r["delivery"]}</td><td>{r["comments_in"]}</td>'
@@ -274,8 +409,18 @@ def _quality_section(con):
                   for r in runs)
     return f"""
     <h2>4. Data quality: what we found and fixed</h2>
-    <table><tr><th>Table</th><th>Problem</th><th>What we did</th><th>Count</th><th>Delivery</th></tr>{trs}</table>
-    <h2>5. Deliveries and pipeline runs</h2>
+    <p class="note">Number of records per problem, over both deliveries. Hover a bar to see what we did;
+    the table has the details.</p>
+    {issue_bars}
+    <details><summary>Show as table</summary><table><tr><th>Table</th><th>Problem</th><th>What we did</th><th>Count</th><th>Delivery</th></tr>{trs}</table></details>
+    <h2>5. Delivery 1 vs. delivery 2</h2>
+    <p class="note">What happened to every comment row in each export file. Only the blue and orange
+    parts are sent to the LLM.</p>
+    {_legend(parts_colors)}
+    {comp}
+    <div class="tiles"><div class="tile"><div class="big">{db_dups}</div>duplicate comments in the database
+    after both deliveries (and after running each delivery twice)</div></div>
+    <h3 class="sub">Per delivery and run log</h3>
     <table><tr><th>Delivery</th><th>Comments first seen in it</th><th>Edited comments it updated</th></tr>{drs}</table>
     <p class="note">Every run is logged below. The LLM is only called for new or changed comment texts, and
     only once per unique text, so running a delivery again costs 0 LLM calls. An interrupted run simply
@@ -309,6 +454,21 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-alig
 .prio.high{background:#fde8e8;color:#b3261e;font-weight:600}
 #q{width:100%;padding:8px;font-size:14px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
 details{margin-top:8px}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:18px 0 6px}
+.step{flex:1;min-width:120px;border:1px solid #cfe0f6;background:#f3f8fe;border-radius:8px;padding:10px}
+.step b{display:block;font-size:14px} .step small{font-size:12px}
+.arrow{align-self:center;color:#888;font-size:20px}
+code{background:#f3f3f3;padding:1px 5px;border-radius:4px;font-size:13px}
+.twocol{display:grid;grid-template-columns:1fr;gap:6px}
+.mini{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 52px;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.mb{background:#f1f1f1;border-radius:3px;height:10px;display:block} .mb i{display:block;height:100%;border-radius:3px}
+.mn{text-align:right;color:#666}
+.fdatag{font-size:10px;background:#eef3fb;color:#1757ac;border-radius:3px;padding:0 4px;font-weight:600}
+.lbl.wide{width:330px}
+.note.small{font-size:13px;margin:0 0 10px}
+.matrices{display:flex;flex-wrap:wrap;gap:24px}
+.matrix{min-width:0} .matrix table{width:auto} .mc{text-align:center;min-width:44px;font-weight:600}
+.corner{font-weight:400;color:#666;font-size:12px}
 .sub{font-size:15px;margin:18px 0 4px}
 .key{white-space:nowrap}
 .cards{margin-top:16px}
@@ -345,12 +505,14 @@ def build_report(con, path=REPORT_PATH):
 <h1>Campaign Comment Insights</h1>
 <p class="muted">Halvoria Pharma (fictional) · Calmeryn Night, Gastrelle, Dermolyx ·
 deliveries processed: {escape(deliveries)} · generated {datetime.now():%Y-%m-%d %H:%M}</p>
+{_pipeline_diagram(con)}
 {_overview(con)}
 {_monthly_section(con)}
 {_sentiment_section(con)}
 {_side_effect_section(con)}
 {_review_section(con)}
 {_quality_section(con)}
+{_accuracy_section(con)}
 <script>{JS}</script>
 </body></html>"""
     Path(path).write_text(html, encoding="utf-8")
